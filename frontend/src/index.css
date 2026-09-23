@@ -1,0 +1,1354 @@
+@import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap');
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  --bg-dark: #0f141a;
+  --panel-bg: #182029;
+  --panel-border: #2a3441;
+  --accent-green: #00d65f;
+  --accent-green-dim: rgba(0, 214, 95, 0.15);
+  --accent-red: #ff4b4b;
+  --accent-yellow: #ffb800;
+  --text-primary: #ffffff;
+  --text-secondary: #8c97a5;
+  --sidebar-w: 220px;
+  --right-panel-w: 300px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Prompt', 'Outfit', sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+/* Layout */
+.donaus-app {
+  display: flex;
+  height: 100dvh;
+  width: 100vw;
+}
+
+/* Sidebar */
+.donaus-sidebar {
+  width: var(--sidebar-w);
+  background-color: var(--panel-bg);
+  border-right: 1px solid var(--panel-border);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 0;
+  z-index: 100;
+}
+
+.donaus-logo {
+  padding: 0 16px 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.logo-image {
+  max-width: 100%;
+  max-height: 45px;
+  object-fit: contain;
+}
+
+.nav-menu { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 0 10px; }
+.nav-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 8px;
+  color: var(--text-secondary); cursor: pointer;
+  transition: all 0.2s; font-size: 0.9rem; border: none; background: transparent; width: 100%; text-align: left;
+}
+.nav-item:hover { color: var(--text-primary); background-color: rgba(255,255,255,0.03); }
+.nav-item.active { background-color: var(--accent-green-dim); color: var(--accent-green); font-weight: 500; border-left: 3px solid var(--accent-green); border-radius: 0 8px 8px 0; }
+
+.sidebar-footer { padding: 16px; border-top: 1px solid var(--panel-border); }
+
+.rtk-status { background: var(--bg-dark); padding: 10px; border-radius: 8px; border: 1px solid var(--panel-border); }
+.rtk-header { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; margin-bottom: 8px; color: var(--text-primary); }
+.rtk-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
+.rtk-dot.warning { background: var(--accent-yellow); box-shadow: 0 0 8px var(--accent-yellow); }
+.rtk-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.rtk-row .val {
+  color: white;
+  font-weight: 500;
+}
+.rtk-row .val.fixed {
+  color: var(--accent-green);
+}
+
+/* Loading Overlay */
+.loading-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(10, 10, 12, 0.85);
+  backdrop-filter: blur(8px);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: white;
+}
+
+/* Connection Modal */
+.connection-modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(10, 10, 12, 0.7);
+  backdrop-filter: blur(8px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.connection-modal {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 30px;
+  box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid rgba(255, 255, 255, 0.1);
+  border-top-color: var(--accent-green);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 20px;
+}
+@keyframes spin { 
+  100% { transform: rotate(360deg); } 
+}
+
+/* Main Area */
+.donaus-main { flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+/* Header Cards */
+.donaus-header { display: flex; gap: 12px; padding: 12px 16px; background-color: var(--bg-dark); }
+.stat-card {
+  flex: 1; background-color: var(--panel-bg); border: 1px solid var(--panel-border);
+  border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; justify-content: center;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+}
+.stat-card-title { color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.stat-card-value { font-size: 1.5rem; font-weight: 600; display: flex; align-items: baseline; gap: 6px; color: var(--text-primary); }
+.stat-card-unit { font-size: 0.9rem; color: var(--text-secondary); font-weight: 400; }
+.stat-card-sub { font-size: 0.75rem; color: var(--text-secondary); margin-top: 6px; display: flex; align-items: center; gap: 6px;}
+
+.status-indicator { width: 6px; height: 6px; border-radius: 50%; background: var(--text-secondary); }
+.status-indicator.active { background: var(--accent-green); }
+
+/* Content Area */
+.donaus-content { flex: 1; display: flex; padding: 0 16px 16px 16px; gap: 12px; min-height: 0; }
+.map-wrapper { flex: 1; border-radius: 12px; overflow: hidden; border: 1px solid var(--panel-border); position: relative; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+
+/* Right Panel */
+.donaus-right-panel {
+  width: var(--right-panel-w); background-color: var(--panel-bg);
+  border: 1px solid var(--panel-border); border-radius: 12px; display: flex; flex-direction: column;
+  overflow-y: auto; box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+}
+.modal-content {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 24px;
+  width: 90%;
+  max-width: 400px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+
+.desktop-only { display: block; }
+.mobile-only { display: none; }
+
+@media (max-width: 768px) {
+  .desktop-only { display: none !important; }
+  .mobile-only { display: flex !important; }
+}
+.panel-header { padding: 14px 16px; border-bottom: 1px solid var(--panel-border); font-weight: 600; font-size: 1rem; display: flex; align-items: center; justify-content: space-between; }
+.panel-body { padding: 16px; display: flex; flex-direction: column; }
+
+.panel-section {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.panel-section:last-child {
+  margin-bottom: 0;
+}
+.panel-section-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding-bottom: 8px;
+}
+
+/* Controls */
+.donaus-btn {
+  background-color: var(--panel-border); color: var(--text-primary);
+  border: 1px solid transparent; border-radius: 8px; padding: 10px 14px;
+  font-family: inherit; font-size: 0.85rem; cursor: pointer; transition: 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500;
+}
+.donaus-btn:hover { background-color: #354253; }
+.donaus-btn.primary { background-color: var(--accent-green); color: #000; border-color: var(--accent-green); }
+.donaus-btn.primary:hover { background-color: #00bf55; box-shadow: inset 0 0 0 1px rgba(0,214,95,0.3); }
+.donaus-btn.danger { background-color: var(--accent-red); color: white; border-color: var(--accent-red); }
+
+.donaus-input {
+  background-color: var(--bg-dark); border: 1px solid var(--panel-border);
+  color: var(--text-primary); border-radius: 8px; padding: 10px 12px;
+  width: 100%; font-family: inherit; outline: none; transition: 0.2s; font-size: 0.85rem;
+}
+.donaus-input:focus { border-color: var(--accent-green); }
+select.donaus-input option { background-color: #1a232f; color: white; }
+
+.form-label { display: block; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 6px; }
+
+.tool-group { 
+  display: flex; 
+  background: rgba(0, 0, 0, 0.2); 
+  border-radius: 8px; 
+  border: 1px solid var(--panel-border); 
+  overflow: hidden; 
+}
+.tool-group .donaus-btn {
+  flex: 1; border-radius: 0; border: none; border-right: 1px solid var(--panel-border);
+  background: transparent; color: var(--text-secondary);
+  padding: 8px 4px; justify-content: center;
+}
+.tool-group .donaus-btn:last-child { border-right: none; }
+.tool-group .donaus-btn.active {
+  background: var(--accent-green-dim); color: var(--accent-green); font-weight: 600;
+}
+
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.tool-grid .donaus-btn {
+  justify-content: flex-start;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.8rem;
+}
+.tool-grid .donaus-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.tool-grid .donaus-btn.active {
+  background: rgba(0, 214, 95, 0.15);
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+  font-weight: 600;
+}
+
+.mission-details { background: var(--bg-dark); border-radius: 10px; border: 1px solid var(--panel-border); overflow: hidden; }
+.mission-row { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--panel-border); font-size: 0.85rem; }
+.mission-row:last-child { border-bottom: none; }
+.mission-row .lbl { color: var(--text-secondary); }
+.mission-row .val { color: var(--text-primary); font-weight: 500; }
+
+/* Map overrides */
+.leaflet-container { background: var(--bg-dark); }
+.leaflet-control-zoom { border: 1px solid var(--panel-border) !important; border-radius: 8px !important; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;}
+.leaflet-control-zoom a { background-color: var(--panel-bg) !important; color: var(--text-primary) !important; border-bottom: 1px solid var(--panel-border) !important; }
+.leaflet-control-zoom a:hover { background-color: var(--panel-border) !important; }
+
+/* Map Top Overlay inside wrapper */
+.map-overlay-top { position: absolute; top: 16px; left: 16px; z-index: 1000; background: var(--panel-bg); padding: 10px 16px; border-radius: 8px; border: 1px solid var(--panel-border); display: flex; gap: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+.map-overlay-item { display: flex; flex-direction: column; gap: 4px; }
+.map-overlay-item .lbl { font-size: 0.7rem; color: var(--text-secondary); }
+.map-overlay-item .val { font-size: 0.95rem; font-weight: 600; color: var(--text-primary); }
+
+.arrow-icon { 
+  display: flex; align-items: center; justify-content: center; 
+  pointer-events: none; margin-left: -5px; margin-top: -10px;
+}
+
+/* =========================================
+   Top Bar
+========================================= */
+.donaus-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 24px;
+  background: var(--bg-dark);
+  z-index: 1000;
+}
+
+.topbar-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-title h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  letter-spacing: 0.5px;
+}
+
+.topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0, 214, 95, 0.1);
+  padding: 6px 16px;
+  border-radius: 20px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--accent-green);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--accent-green);
+  animation: pulse-dot 2s infinite;
+}
+
+@keyframes pulse-dot {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 214, 95, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(0, 214, 95, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 214, 95, 0); }
+}
+
+.status-text {
+  font-size: 0.8rem;
+  color: var(--accent-green);
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+/* =========================================
+   Status Dashboard
+========================================= */
+.status-dashboard-container { display: flex; height: 100%; gap: 16px; padding: 16px; overflow: hidden; }
+.status-map-side {
+  flex: 2; background: var(--panel-bg); border-radius: 12px; border: 1px solid var(--panel-border);
+  overflow: hidden; position: relative; box-shadow: 0 4px 20px rgba(0,0,0,0.2); z-index: 1;
+}
+.status-data-side { flex: 1; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; }
+
+/* Status Cards (HUD Style) */
+.hud-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+}
+.hud-box {
+  background: rgba(30, 40, 50, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 8px;
+  padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; position: relative; overflow: hidden;
+}
+.hud-box::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: var(--panel-border);
+}
+.hud-box.warning::before { background: var(--accent-yellow); opacity: 0.6; }
+.hud-box.danger::before { background: var(--accent-red); opacity: 0.6; }
+.hud-box.blue::before { background: #38adff; opacity: 0.6; }
+
+.hud-box.span-2 {
+  grid-column: span 2; flex-direction: row; justify-content: space-between; text-align: left;
+}
+
+.hud-icon { margin-bottom: 6px; display: flex; align-items: center; justify-content: center; }
+.hud-box.span-2 .hud-icon { margin-bottom: 0; margin-right: 12px; }
+
+.hud-label { font-size: 0.65rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
+.hud-value { font-size: 1.2rem; font-weight: 700; color: var(--text-primary); font-family: 'Outfit', sans-serif; line-height: 1; }
+.hud-box.span-2 .hud-value { font-size: 1.4rem; }
+.hud-unit { font-size: 0.75rem; color: var(--text-secondary); font-weight: 400; margin-left: 2px; }
+
+/* Progress Bar */
+.battery-hud-bar {
+  flex: 1; height: 8px; background: rgba(0,0,0,0.5); border-radius: 4px;
+  margin: 0 16px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);
+}
+.battery-hud-fill { height: 100%; border-radius: 4px; transition: width 0.3s ease; }
+
+/* Quick Controls */
+.hud-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: auto; padding-top: 12px; }
+.hud-btn {
+  border-radius: 8px;
+  padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: 1px solid transparent;
+}
+.hud-btn.play { background: rgba(0, 214, 95, 0.15); color: var(--accent-green); border-color: rgba(0, 214, 95, 0.3); }
+.hud-btn.play:hover { background: rgba(0, 214, 95, 0.25); transform: translateY(-2px); }
+
+.hud-btn.pause { background: rgba(255, 184, 0, 0.15); color: var(--accent-yellow); border-color: rgba(255, 184, 0, 0.3); }
+.hud-btn.pause:hover { background: rgba(255, 184, 0, 0.25); transform: translateY(-2px); }
+
+.hud-btn.stop { background: rgba(255, 71, 87, 0.15); color: var(--accent-red); border-color: rgba(255, 71, 87, 0.3); }
+.hud-btn.stop:hover { background: rgba(255, 71, 87, 0.25); transform: translateY(-2px); }
+
+.hud-btn.rtl { background: rgba(56, 173, 255, 0.15); color: #38adff; border-color: rgba(56, 173, 255, 0.3); }
+.hud-btn.rtl:hover { background: rgba(56, 173, 255, 0.25); transform: translateY(-2px); }
+
+/* Settings Layout Responsive */
+.settings-container { display: flex; height: 100%; overflow: hidden; }
+.settings-sidebar { width: 250px; background: var(--panel-bg); border-right: 1px solid var(--panel-border); display: flex; flex-direction: column; padding: 16px 0; flex-shrink: 0; overflow-y: auto; }
+.settings-content { flex: 1; padding: 32px; overflow-y: auto; }
+
+.settings-tab-btn {
+  display: flex; align-items: center; gap: 12px; margin: 4px 16px; padding: 12px 16px;
+  border-radius: 8px; background: transparent; color: var(--text-secondary); border: none;
+  cursor: pointer; font-family: inherit; font-size: 0.9rem; font-weight: 500; transition: all 0.2s; text-align: left;
+}
+.settings-tab-btn:hover { background: rgba(255, 255, 255, 0.05); color: var(--text-primary); }
+.settings-tab-btn.active { background: rgba(0, 214, 95, 0.15); color: var(--accent-green); font-weight: 600; }
+
+.responsive-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+.responsive-grid-sm { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; }
+
+@media (max-width: 1024px) {
+  .status-dashboard-container { flex-direction: column; height: auto; overflow: visible; padding-bottom: 60px; }
+  .status-map-side { flex: none; height: var(--map-vh, 40dvh); min-height: 20dvh; max-height: 80dvh; }
+  .donaus-app { flex-direction: column; }
+  
+  .settings-container { flex-direction: column; height: 100%; overflow: hidden; }
+  .settings-sidebar { 
+    width: 100%; display: flex; flex-direction: row; border-right: none; border-bottom: 1px solid var(--panel-border); 
+    padding: 0; overflow-x: auto; flex-shrink: 0; -ms-overflow-style: none; scrollbar-width: none;
+    background: var(--panel-bg);
+  }
+  .settings-sidebar::-webkit-scrollbar { display: none; }
+  .settings-sidebar .sidebar-title { display: none; }
+  
+  .settings-tab-btn {
+    flex: 1; display: flex; justify-content: center; align-items: center; text-align: center;
+    margin: 0; padding: 12px 10px; white-space: nowrap; border-radius: 0;
+    background: transparent; font-size: 0.9rem; border-bottom: 3px solid transparent;
+  }
+  .settings-tab-btn:hover { background: rgba(255, 255, 255, 0.05); }
+  .settings-tab-btn.active { 
+    background: rgba(0, 214, 95, 0.05); 
+    color: var(--accent-green); 
+    border-bottom: 3px solid var(--accent-green); 
+  }
+  .settings-content { padding: 20px 16px 100px 16px; overflow-y: auto; flex: 1; } 
+  
+  /* Top Bar (Logo Only) */
+  .donaus-sidebar { 
+    width: 100%; height: auto; flex-direction: row; 
+    padding: 6px 12px; align-items: center; justify-content: space-between; 
+    border-right: none; border-bottom: 1px solid var(--panel-border); z-index: 1001; 
+  }
+  .donaus-logo { padding: 0; margin: 0; justify-content: flex-start; }
+  .logo-image { max-height: 24px; }
+  
+  .donaus-topbar { padding: 8px 12px; }
+  .topbar-title { gap: 8px; }
+  .topbar-title h2 { font-size: 0.85rem; }
+  .topbar-title svg { width: 16px; height: 16px; }
+  .topbar-user { padding: 4px 10px; }
+  .status-text { font-size: 0.65rem; }
+  
+  .sidebar-footer { display: none; }
+  
+  /* Nav Menu -> Bottom Navigation Bar */
+  .nav-menu { 
+    position: fixed; bottom: 0; left: 0; width: 100%; 
+    flex-direction: row; justify-content: space-around; 
+    background: var(--panel-bg); border-top: 1px solid var(--panel-border); 
+    padding: 0; z-index: 2000;
+  }
+  .nav-item { 
+    flex-direction: column; gap: 2px; padding: 6px 2px; border-radius: 0; 
+    font-size: 0.6rem; justify-content: center; align-items: center; text-align: center;
+  }
+  .nav-item.active { 
+    border-left: none; border-top: 3px solid var(--accent-green); 
+    background: var(--accent-green-dim); border-radius: 0; 
+  }
+  
+  /* Main Container */
+  .donaus-main { padding-bottom: 50px; /* Space for bottom nav */ }
+  
+  /* Horizontal Scroll for Stats - ULTRA COMPACT */
+  .donaus-header { 
+    overflow-x: auto; padding: 6px 12px; flex-shrink: 0; 
+    scroll-snap-type: x mandatory; gap: 6px;
+  }
+  .stat-card { min-width: 120px; flex: 0 0 auto; scroll-snap-align: start; padding: 6px 10px; border-radius: 6px;}
+  .stat-card-title { font-size: 0.65rem; margin-bottom: 2px; gap: 4px; }
+  .stat-card-title svg { width: 14px; height: 14px; }
+  .stat-card-value { font-size: 1rem; gap: 2px; }
+  .stat-card-unit { font-size: 0.65rem; }
+  .stat-card-sub { display: none; } /* Hide subtitle on mobile to save height */
+  
+  /* Split Screen for Map and Tools */
+  .donaus-content { flex-direction: column; padding: 0 12px 12px 12px; gap: 12px; }
+  .map-wrapper { flex: none; height: var(--map-vh, 50dvh); min-height: 20dvh; max-height: 80dvh; margin-bottom: 0px; position: relative; }
+  .donaus-right-panel { width: 100%; flex: 1; max-height: none; }
+}
+
+@media (max-width: 480px) {
+  /* Hide map overlay on very small screens to maximize map view */
+  .map-overlay-top { display: none; }
+  .donaus-logo-sub { display: none; }
+  
+  /* Force inputs to 16px to prevent iOS Safari auto-zoom */
+  .donaus-input { font-size: 16px !important; }
+}
+
+
+/* --- Rover Status Glassmorphism Overlays --- */
+.status-overlay-left {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.status-overlay-right {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* --- คอลัมน์สถานะที่พับเก็บได้ --- */
+
+/*
+ * กล่องคลุมต้องไม่กินคลิกแทนแผนที่
+ *
+ * การย่อด้วย transform: scale ไม่ได้ลดขนาด "กล่อง" จริง กล่องจึงยังกว้าง
+ * เท่าเดิมและกินคลิกทับแผนที่เป็นบริเวณกว้างทั้งที่มองไม่เห็นอะไรตรงนั้น
+ * ปิดการรับคลิกที่กล่องคลุม แล้วเปิดคืนเฉพาะตัวที่ต้องกดจริง
+ */
+.status-overlay-left,
+.status-overlay-right {
+  pointer-events: none;
+}
+
+.status-overlay-left .glass-card,
+.status-overlay-right .glass-card,
+.status-column-head {
+  pointer-events: auto;
+}
+
+.status-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(340px, calc(100vw - 40px));
+}
+
+.status-column-right {
+  align-items: flex-end;
+}
+
+/* หัวแถบที่กดเพื่อพับ/กาง */
+.status-column-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  align-self: flex-start;
+  padding: 7px 10px 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+  /* กันตัวหนังสือถูกลากเลือกตอนกดรัว ๆ บนมือถือ */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.status-column-right .status-column-head {
+  align-self: flex-end;
+}
+
+.status-column-head:hover {
+  background: rgba(30, 41, 59, 0.92);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.status-column-head:active {
+  transform: translateY(1px);
+}
+
+.status-column-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ตอนพับแล้ว ชื่อแถบไม่สำคัญเท่าค่าที่สรุปไว้ — ซ่อนชื่อบนจอแคบ */
+.status-column-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.status-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.status-column-chevron {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  transition: transform 0.22s ease;
+}
+
+.status-column-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+/* ตัวเนื้อหา — ย่อ/ขยายแบบนุ่ม ๆ */
+.status-column-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.26s ease, opacity 0.2s ease;
+  opacity: 1;
+}
+
+.status-column-body.is-collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.status-column-stack {
+  overflow: hidden;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.status-overlay-bottom {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: 90%;
+  max-width: 600px;
+}
+
+.glass-card {
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+
+.glass-card-flex {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* --- Mobile Responsiveness for Rover Status Overlays --- */
+@media (max-width: 768px) {
+  /*
+   * ย่อขนาดที่ "เนื้อหา" ไม่ใช่ที่ทั้งคอลัมน์
+   *
+   * เดิมย่อทั้งคอลัมน์ด้วย transform: scale(0.65) ปุ่มพับที่อยู่ในนั้นจึงถูกย่อ
+   * ตามไปด้วย เหลือขนาดกดจริงไม่ถึง 30 px ซึ่งเล็กเกินกว่าจะกดโดนบนมือถือ
+   * ย้ายการย่อไปไว้ที่กองการ์ดแทน ปุ่มพับจึงคงขนาดกดได้เต็ม
+   */
+  .status-overlay-left {
+    top: 5px;
+    left: 5px;
+    gap: 4px;
+  }
+
+  .status-overlay-right {
+    top: 5px;
+    right: 5px;
+    gap: 4px;
+  }
+
+  .status-column-stack {
+    transform: scale(0.68);
+    transform-origin: top left;
+  }
+
+  .status-column-right .status-column-stack {
+    transform-origin: top right;
+  }
+
+  /*
+   * กว้าง 68vw แล้วย่อ 0.68 = เห็นจริงราว 46vw
+   * สองคอลัมน์รวมกันจึงพอดีจอ ไม่ทับกันตอนกางพร้อมกัน
+   */
+  .status-column {
+    max-width: 68vw;
+    width: 68vw;
+  }
+
+  .status-column-stack {
+    width: 100%;
+  }
+
+  /*
+   * ตอนพับ ให้ป้ายสองอันอยู่ซ้าย-ขวาในแถวเดียวกัน
+   *
+   * เดิมป้ายฝั่งขวาถูกดันลงแถวล่าง เพราะป้ายเต็มรูปแบบสองอันรวมกันกว้าง
+   * ราว 510 px ซึ่งเกินจอ 390 px  ผลคือป้ายสองอันเหลื่อมกันดูไม่เรียบร้อย
+   *
+   * แก้โดยตัด "แถบสรุป" ออกตอนพับบนจอแคบ เหลือแค่ไอคอนกับชื่อ
+   * ป้ายเหลือกว้างราว 120 px ต่ออัน สองอันจึงพอดีจอสบาย ๆ
+   * (รายละเอียดยังดูได้ครบเมื่อกางออก ซึ่งเป็นตอนที่ผู้ใช้ต้องการดูจริง ๆ)
+   */
+  .status-column.is-collapsed {
+    width: auto;
+    max-width: 46vw;
+  }
+
+  .status-column.is-collapsed .status-column-summary {
+    display: none;
+  }
+
+  .status-column.is-collapsed .status-column-head {
+    padding: 6px 8px 6px 10px;
+    font-size: 0.7rem;
+    gap: 6px;
+  }
+
+  .status-column-head {
+    max-width: 100%;
+  }
+
+  .status-column-head {
+    padding: 8px 10px 8px 12px;
+    font-size: 0.7rem;
+  }
+
+  /* จอแคบ พื้นที่มีค่ากว่าชื่อแถบ — โชว์แต่ไอคอนกับค่าที่สรุปไว้ */
+  /*
+   * ตอนพับให้เห็นชื่อป้าย ไม่ใช่ไอคอนล้วน
+   *
+   * เดิมซ่อนชื่อเพราะป้ายต้องแสดงแถบสรุปด้วยแล้วกว้างเกินจอ
+   * ตอนนี้ตัดแถบสรุปออกไปแล้ว จึงมีที่พอให้ชื่อ ซึ่งจำเป็นกว่า —
+   * ไอคอนล้วนไม่บอกว่ากดแล้วจะเจออะไร
+   */
+  .status-column-head.is-collapsed .status-column-title span {
+    display: inline;
+    font-size: 0.68rem;
+  }
+
+  .status-chip {
+    font-size: 0.66rem;
+    padding: 2px 6px;
+  }
+  
+  .status-overlay-bottom {
+    bottom: 50px;
+    width: 95%;
+    transform: translateX(-50%) scale(0.75);
+    transform-origin: bottom center;
+  }
+
+  .glass-card {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.6); /* Make it slightly more transparent */
+  }
+  
+  .glass-card-flex {
+    gap: 6px;
+  }
+
+  .glass-card-flex svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .mobile-text-small {
+    font-size: 0.65rem !important;
+  }
+
+  .mobile-text-value {
+    font-size: 1rem !important;
+  }
+  
+  .mobile-only-br {
+    display: none;
+  }
+}
+/* --- Planner Glassmorphism Overlay --- */
+.planner-overlay-panel {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  bottom: 20px;
+  width: 350px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+.planner-overlay-panel .panel-body {
+  overflow-y: auto;
+  flex: 1;
+  padding: 16px;
+  /* Hide scrollbar */
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+.planner-overlay-panel .panel-body::-webkit-scrollbar {
+  display: none; /* Chrome, Safari and Opera */
+}
+
+/* Utility to hide scrollbar but keep scrollable */
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.planner-overlay-panel .panel-section {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+/* Mobile Responsiveness for Planner Overlay */
+@media (max-width: 768px) {
+  .planner-overlay-panel {
+    top: auto;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    width: 100%;
+    height: 40dvh; /* Takes bottom 40% of screen */
+    border-radius: 20px 20px 0 0 !important;
+    border-bottom: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .planner-overlay-panel.collapsed {
+    height: auto !important;
+    padding-bottom: 20px; /* give some bottom padding so it looks like a notch */
+  }
+}
+
+/* Desktop/Mobile element toggles */
+.desktop-only { display: flex; }
+.mobile-only { display: none; }
+
+@media (max-width: 768px) {
+  .desktop-only { display: none !important; }
+  .mobile-only { display: flex !important; }
+  
+  .planner-overlay-panel.collapsed {
+    height: 55px !important;
+    transition: height 0.3s ease;
+  }
+  .planner-overlay-panel.expanded {
+    height: 55dvh !important;
+    transition: height 0.3s ease;
+  }
+  
+  /* On mobile, the toggle button (Menu) in top right shouldn't be needed 
+     if the panel is always at the bottom and collapsible, 
+     but we can hide it if we want, or leave it. */
+}
+
+/* Locate Button Responsive */
+.locate-btn-wrapper {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  right: auto;
+  z-index: 1000;
+}
+.locate-btn {
+  padding: 12px !important;
+  border-radius: 50% !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5) !important;
+}
+.locate-icon {
+  width: 24px;
+  height: 24px;
+}
+
+@media (max-width: 1024px) {
+  .locate-btn-wrapper {
+    bottom: 20px;
+    right: auto;
+    left: 20px;
+    z-index: 9999;
+  }
+  .locate-btn {
+    padding: 10px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .locate-btn-wrapper {
+    bottom: 12px;
+    right: auto;
+    left: 12px;
+    z-index: 9999;
+  }
+  .locate-btn {
+    padding: 8px !important;
+  }
+  .locate-icon {
+    width: 20px !important;
+    height: 20px !important;
+  }
+}
+
+/* ==========================================================================
+   คลาสที่ JSX เรียกใช้แต่ยังไม่เคยถูกนิยาม (ทำให้ปุ่ม/แอนิเมชันบางตัวไม่แสดงผล)
+   ========================================================================== */
+
+/* ปุ่มแบบเส้นขอบ ใช้ทั่วทั้งแอป */
+.donaus-btn.outline {
+  background-color: transparent;
+  border: 1px solid var(--panel-border);
+  color: var(--text-primary);
+}
+.donaus-btn.outline:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.donaus-btn.secondary {
+  background-color: rgba(56, 173, 255, 0.12);
+  border-color: #38adff;
+  color: #38adff;
+}
+.donaus-btn.secondary:hover {
+  background-color: rgba(56, 173, 255, 0.22);
+}
+
+.donaus-btn.danger:hover {
+  background-color: #e02f3f;
+}
+
+.donaus-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ไอคอนหมุนตอนกำลังโหลด (ใช้กับปุ่มสแกน WiFi / อ่านพารามิเตอร์) */
+.spin {
+  animation: spin 1s linear infinite;
+}
+.spin-slow {
+  animation: spin 2.5s linear infinite;
+}
+
+/* กล่องเนื้อหาแบบแผงในหน้าตั้งค่า */
+.donaus-panel {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* คอนเทนเนอร์หลักของหน้า RTK และหน้าตั้งค่า */
+.main-content {
+  min-height: 0;
+}
+
+/* ให้ modal overlay ทับทุกอย่างได้จริงบนมือถือ */
+.modal-overlay {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ---------------------------------------------------------------------------
+   แผงที่พับเก็บได้ (CollapsibleSection)
+
+   หน้าวางแผนภารกิจมีเครื่องมือเยอะมาก ถ้ากางหมดพร้อมกันจะเลื่อนหาไม่จบ
+   และบนมือถือแผงบังแผนที่จนดูเส้นทางไม่ได้
+   --------------------------------------------------------------------------- */
+.fold {
+  --fold-accent: var(--accent-green);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  /* แผงอยู่ใน flex column ถ้าไม่ห้ามหด เนื้อในจะถูกบีบจนถูกตัดหายไป */
+  flex: 0 0 auto;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.fold.is-open {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.fold-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* แตะง่ายบนมือถือ — 44px คือขนาดเป้าที่นิ้วกดไม่พลาด */
+  min-height: 44px;
+  padding: 10px 12px;
+  background: none;
+  border: 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.fold-head:hover { background: rgba(255, 255, 255, 0.04); }
+.fold-head:focus-visible {
+  outline: 2px solid var(--fold-accent);
+  outline-offset: -2px;
+}
+
+.fold-icon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--fold-accent);
+}
+.fold-title { flex-shrink: 0; }
+
+/* สรุปค่าที่ตั้งไว้ โชว์ตอนพับ จะได้ไม่ต้องกางดู */
+.fold-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.fold-badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+}
+/* มีสรุปอยู่แล้ว ป้ายไม่ต้องดันตัวเองไปขวาสุดซ้ำ */
+.fold-summary ~ .fold-badge { margin-left: 0; }
+
+.fold-chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--text-secondary);
+  transition: transform 0.18s ease;
+}
+.fold-summary ~ .fold-chevron,
+.fold-badge ~ .fold-chevron { margin-left: 0; }
+.fold.is-open .fold-chevron { transform: rotate(180deg); }
+
+.fold-body {
+  padding: 4px 12px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold, .fold-chevron { transition: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   แถบเครื่องมือแผนที่ (MapToolbar)
+
+   ลอยอยู่มุมบนซ้ายของแผนที่ ใต้แถบพิกัด  เครื่องมือวาดต้องใช้ขณะมองแผนที่
+   ตลอดเวลา การอยู่ในแผงข้างทำให้ต้องสลับสายตา และบนมือถือแผงข้างบังพื้นที่วาด
+   --------------------------------------------------------------------------- */
+.maptool {
+  position: absolute;
+  top: 46px;
+  left: 10px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  /* กันไม่ให้กล่องเปล่ากินคลิกที่ควรตกถึงแผนที่ */
+  pointer-events: none;
+}
+.maptool > * { pointer-events: auto; }
+
+/*
+ * ห้ามขึ้นบรรทัดที่สอง
+ * -------------------
+ * เดิมตั้ง flex-wrap: wrap คู่กับ max-width 560px พอเพิ่มเครื่องมือ "จุดจอด"
+ * เข้าไปเป็นเจ็ดตัว ความกว้างรวมทะลุ 560 ทันที ปุ่มสุดท้ายจึงตกไปบรรทัดล่าง
+ * กลายเป็นแถบสองชั้นที่กินพื้นที่แผนที่เป็นสองเท่าโดยไม่ได้อะไรเพิ่ม
+ *
+ * ตอนนี้บังคับบรรทัดเดียวแล้วย่อขนาดปุ่มลงให้พอดีแทน  ถ้าจอแคบจริง ๆ
+ * จะซ่อนชื่อเหลือไอคอนล้วนตามกฎด้านล่าง และยังมีการเลื่อนแนวนอนกันไว้อีกชั้น
+ */
+.maptool-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100vw - 20px);
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.maptool-bar::-webkit-scrollbar { display: none; }
+
+.maptool-btn,
+.maptool-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* 30px ยังกดไม่พลาดบนมือถือ และทำให้เจ็ดเครื่องมืออยู่บรรทัดเดียวได้ */
+  min-height: 30px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.maptool-btn:hover,
+.maptool-toggle:hover { background: rgba(255, 255, 255, 0.08); color: var(--text-primary); }
+.maptool-btn.is-on {
+  background: rgba(0, 214, 95, 0.16);
+  border-color: rgba(0, 214, 95, 0.5);
+  color: var(--accent-green);
+}
+.maptool-btn:focus-visible,
+.maptool-toggle:focus-visible { outline: 2px solid var(--accent-green); outline-offset: -2px; }
+
+.maptool-toggle {
+  color: var(--text-primary);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px 0 0 8px;
+  padding-right: 5px;
+  flex: 0 0 auto;
+}
+.maptool-btn { flex: 0 0 auto; }
+.maptool-chevron { transition: transform 0.18s ease; }
+.maptool-chevron.is-open { transform: rotate(180deg); }
+
+/*
+ * แถวใต้แถบเครื่องมือ — วางแผงตัวเลือกย่อยกับกล่อง "กำลังวาด" เรียงข้างกัน
+ *
+ * จอแคบให้ตกบรรทัดได้ ไม่งั้นสองกล่องรวมกันกว้างเกินจอ
+ */
+.maptool-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 20px);
+}
+
+/* แผงตัวเลือกย่อยของเครื่องมือที่กำลังใช้อยู่ */
+.maptool-pop {
+  max-width: min(320px, calc(100vw - 20px));
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.maptool-pop-title { font-size: 0.7rem; font-weight: 700; margin-bottom: 6px; }
+.maptool-pop-hint {
+  font-size: 0.66rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-bottom: 6px;
+}
+.maptool-pop-row { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.maptool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.maptool-chip:hover { background: rgba(255, 255, 255, 0.1); color: var(--text-primary); }
+.maptool-chip.is-on {
+  background: rgba(0, 214, 95, 0.16);
+  border-color: rgba(0, 214, 95, 0.5);
+  color: var(--accent-green);
+}
+.maptool-chip.is-danger {
+  background: rgba(255, 51, 51, 0.14);
+  border-color: rgba(255, 51, 51, 0.5);
+  color: var(--accent-red);
+}
+
+/*
+ * จอแคบ: ซ่อนชื่อเครื่องมือ เหลือไอคอนล้วน
+ * แถบเหลือกว้างราว 250 px จึงไม่บังพื้นที่วาด และยังกดง่ายเพราะเป้ายังสูง 36 px
+ */
+@media (max-width: 900px) {
+  .maptool { top: 42px; left: 6px; }
+  .maptool-label { display: none; }
+  .maptool-btn { padding: 0 7px; }
+  .maptool-bar { max-width: calc(100vw - 12px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maptool-btn, .maptool-toggle, .maptool-chevron { transition: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   กล่องเล็กระหว่างวาด (DrawHud)
+
+   เกาะอยู่กับจุดที่เพิ่งคลิก ไม่ใช่ตามเมาส์ ไม่งั้นปุ่มในกล่องจะกดไม่ได้เลย
+   เพราะมันหนีทุกครั้งที่ขยับเมาส์
+   --------------------------------------------------------------------------- */
+/*
+ * เดิมกล่องนี้ลอยเกาะจุดที่เพิ่งคลิกบนแผนที่ ซึ่งกดง่ายแต่บังแนวที่กำลังลาก
+ * ตอนนี้ย้ายมาอยู่ในแถวใต้แถบเครื่องมือ จึงไม่ต้องกำหนดตำแหน่งเองแล้ว
+ */
+.draw-hud {
+  min-width: 168px;
+  max-width: 220px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 184, 0, 0.55);
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  font-size: 0.68rem;
+  line-height: 1.55;
+}
+.draw-hud-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent-yellow);
+  margin-bottom: 4px;
+}
+.draw-hud-stats { display: flex; flex-direction: column; gap: 1px; }
+.draw-hud-hint { color: var(--text-secondary); }
+.draw-hud-warn {
+  margin-top: 3px;
+  font-size: 0.62rem;
+  color: var(--accent-red);
+  line-height: 1.4;
+}
+.draw-hud-row { display: flex; gap: 5px; margin-top: 7px; }
+
+.draw-hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.draw-hud-btn.is-ok {
+  flex: 1;
+  background: var(--accent-green);
+  color: #00120a;
+}
+.draw-hud-btn.is-ok:hover { background: #00bf55; }
+.draw-hud-btn.is-ok:disabled { opacity: 0.45; cursor: not-allowed; }
+.draw-hud-btn.is-cancel {
+  background: rgba(255, 51, 51, 0.16);
+  border-color: rgba(255, 51, 51, 0.5);
+  color: var(--accent-red);
+  padding: 0 8px;
+}
+.draw-hud-btn.is-cancel:hover { background: rgba(255, 51, 51, 0.28); }

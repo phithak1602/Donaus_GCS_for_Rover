@@ -1,0 +1,40 @@
+# ==========================================
+# กติกาการเก็บไฟล์ของ git
+# ==========================================
+#
+# ทำไมต้องมี
+# ---------
+# เครื่องนี้เป็น Windows (ขึ้นบรรทัดใหม่แบบ CRLF) ส่วน Raspberry Pi เป็น Linux (LF)
+# ถ้าไม่กำหนดไว้ พอเปิดไฟล์คนละเครื่อง git จะมองว่า "ทุกบรรทัดถูกแก้"
+# ทั้งที่ไม่ได้แตะอะไรเลย ทำให้ดูย้อนหลังไม่ออกว่าเวอร์ชันไหนเปลี่ยนอะไรจริง ๆ
+#
+# ตั้งให้เก็บใน git เป็น LF เสมอ ส่วนตอนดึงออกมาใช้ปล่อยตามเครื่อง
+
+* text=auto eol=lf
+
+# ---- ไฟล์ของ ArduPilot / Mission Planner เป็นข้อความล้วน ----
+*.param   text
+*.waypoints text
+*.mission text
+
+# ---- สคริปต์ที่ต้องเป็น LF เท่านั้น ไม่งั้นรันบน Pi ไม่ได้ ----
+*.sh      text eol=lf
+*.service text eol=lf
+
+# ---- สคริปต์ที่ต้องเป็น CRLF เท่านั้น ไม่งั้นรันบน Windows ไม่ได้ ----
+*.bat     text eol=crlf
+*.cmd     text eol=crlf
+
+# ---- ไฟล์รูป/ไฟล์ไบนารี ห้าม git ไปยุ่งกับเนื้อข้างใน ----
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.gif     binary
+*.ico     binary
+*.pdf     binary
+*.zip     binary
+*.woff    binary
+*.woff2   binary
+
+# ---- ไฟล์ที่ไม่ต้องเอามานับตอน GitHub สรุปว่า repo นี้เขียนด้วยภาษาอะไร ----
+frontend/package-lock.json linguist-generated=true
