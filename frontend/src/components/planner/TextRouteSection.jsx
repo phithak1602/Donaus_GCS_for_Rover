@@ -11,6 +11,8 @@
 import React, { useCallback, useState } from 'react';
 import { Check, Type } from 'lucide-react';
 
+import InfoTip from '../common/InfoTip';
+
 import CollapsibleSection from '../common/CollapsibleSection';
 import { buildTextRoute, TEXT_MODES } from '../../lib/textRoute';
 
@@ -214,12 +216,15 @@ export function TextRouteSection({ plan, board }) {
           จึงปัดต่อเมื่อผู้ใช้สั่ง  แต่โหมดถมพื้นหลังตัวหนังสือเกิดจากหญ้าที่
           ไม่ได้ตัด เส้นทางเป็นแค่แนวไถ ปัดได้เต็มที่โดยตัวอักษรไม่เสียรูป
         */}
-        <div style={{ flex: 1, fontSize: '0.62rem', color: 'var(--text-secondary)', paddingTop: 14 }}>
-          {mode === 'negative'
-            ? 'โหมดนี้ปัดมุมให้เองเหมือนตอนกดคำนวณเส้นทาง รถจะได้ไม่หยุดหมุนที่ปลายแถว '
-              + 'ตัวหนังสือไม่เสียรูปเพราะเกิดจากหญ้าที่ไม่ได้ตัด'
-            : 'ใส่รัศมีแล้วรถเลี้ยวนุ่มขึ้น แต่ส่วนโค้งจะกินยอดตัวที่มีปลายแหลม '
-              + '(M A V W N) ทำให้เตี้ยกว่าตัวที่มีมุมฉาก'}
+        <div style={{ flex: 1, paddingTop: 14 }}>
+          {/* คำอธิบายย้ายเข้าปุ่ม ! — ยาวกว่าช่องที่มันอธิบายเสียอีก */}
+          <InfoTip label="รัศมีปัดมุมของตัวอักษร">
+            {mode === 'negative'
+              ? 'โหมดนี้ปัดมุมให้เองเหมือนตอนกดคำนวณเส้นทาง รถจะได้ไม่หยุดหมุนที่ปลายแถว '
+                + 'ตัวหนังสือไม่เสียรูปเพราะเกิดจากหญ้าที่ไม่ได้ตัด'
+              : 'ใส่รัศมีแล้วรถเลี้ยวนุ่มขึ้น แต่ส่วนโค้งจะกินยอดตัวที่มีปลายแหลม '
+                + '(M A V W N) ทำให้เตี้ยกว่าตัวที่มีมุมฉาก'}
+          </InfoTip>
         </div>
       </div>
 
@@ -279,7 +284,14 @@ export function TextRouteSection({ plan, board }) {
 
       {mode !== 'negative' && (
         <>
-          <span className="form-label" style={{ fontSize: '0.68rem' }}>รอยต่อระหว่างตัวอักษร</span>
+          <span className="form-label" style={{ fontSize: '0.68rem' }}>
+            รอยต่อระหว่างตัวอักษร
+            <InfoTip label="รอยต่อระหว่างตัวอักษร">
+              รถยกใบมีดไม่ได้ รอยที่วิ่งข้ามระหว่างตัวอักษรจึงเห็นเสมอ
+              {' '}แบบ &quot;เชื่อมที่เส้นฐาน&quot; จะรวบรอยพวกนี้ไปไว้เป็นแถบเดียวใต้ข้อความ
+              {' '}แทนที่จะเป็นเส้นทแยงพาดกลางตัวหนังสือ
+            </InfoTip>
+          </span>
           <div className="tool-group" style={{ marginBottom: 4 }}>
             <button
               className={`donaus-btn ${baselineJoin ? 'active' : ''}`}
@@ -293,11 +305,6 @@ export function TextRouteSection({ plan, board }) {
             >
               ไม่เชื่อม
             </button>
-          </div>
-          <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', marginBottom: 10 }}>
-            รถยกใบมีดไม่ได้ รอยที่วิ่งข้ามระหว่างตัวอักษรจึงเห็นเสมอ
-            แบบ &quot;เชื่อมที่เส้นฐาน&quot; จะรวบรอยพวกนี้ไปไว้เป็นแถบเดียวใต้ข้อความ
-            แทนที่จะเป็นเส้นทแยงพาดกลางตัวหนังสือ
           </div>
         </>
       )}

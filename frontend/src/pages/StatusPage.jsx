@@ -10,7 +10,8 @@ import * as turf from '@turf/turf';
 import { DEFAULT_CENTER } from '../config';
 import * as api from '../lib/api';
 import { applyOffset, pathLengthM } from '../lib/geo';
-import { CenterMapButton, MapInvalidator } from '../components/map/MapControls';
+import { CenterMapButton, MapInvalidator, MapZoomControl } from '../components/map/MapControls';
+import { ZOOM_MAX, ZOOM_SNAP } from '../lib/mapZoom';
 import { MissionPath, RoverMarker, SatelliteTiles } from '../components/map/layers';
 import {
   ActiveMissionCard, ArmModeCards, ArmModeSummary, GpsCards, GpsSummary,
@@ -100,15 +101,21 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board }) {
   return (
     <div className="donaus-content" style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
+        {/* ซูมละเอียดเหมือนหน้าวางแผน — ดูตำแหน่งรถใกล้ ๆ ได้โดยภาพไม่กระโดด */}
         <MapContainer
           key="status-map"
           center={[telemetry.lat || DEFAULT_CENTER[0], telemetry.lng || DEFAULT_CENTER[1]]}
           zoom={18}
           style={{ width: '100%', height: '100%' }}
           zoomControl={false}
+          zoomSnap={ZOOM_SNAP}
+          zoomDelta={0.25}
+          wheelPxPerZoomLevel={140}
+          maxZoom={ZOOM_MAX}
         >
           <MapInvalidator />
           <SatelliteTiles />
+          <MapZoomControl />
           <CenterMapButton
             lat={applyOffset([telemetry.lat, telemetry.lng], currentOffset)[0]}
             lng={applyOffset([telemetry.lat, telemetry.lng], currentOffset)[1]}

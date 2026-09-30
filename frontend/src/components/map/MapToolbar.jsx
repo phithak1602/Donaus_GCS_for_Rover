@@ -79,6 +79,12 @@ export function MapToolbar({
   setIsMapLocked,
   selectedShape, setSelectedShape,
   onDeleteShape,
+  onDeleteWholeLine = null,
+  // เครื่องมือเส้นตรง — ต่อจากเส้นเดิม หรือเริ่มเส้นใหม่
+  lineMode = 'continue',
+  setLineMode = null,
+  lineParts = 0,
+  hasLine = false,
   onResetOffset,
   // จุดจอด — ไม่ส่งมาก็ยังใช้งานได้ แค่ไม่มีปุ่มลัดในแผงย่อย
   station = null,
@@ -174,6 +180,40 @@ export function MapToolbar({
           </div>
         )}
 
+        {open && toolMode === 'line' && setLineMode && (
+          <div className="maptool-pop">
+            <div className="maptool-pop-title" style={{ color: 'var(--accent-yellow)' }}>
+              เส้นตรง {hasLine ? `· มี ${lineParts} ท่อนแล้ว` : ''}
+            </div>
+            {/*
+              ค่าเริ่มต้นคือ "ต่อจากเส้นเดิม" เพราะเป็นสิ่งที่ทำบ่อยที่สุด
+              (วาดทีละช่วงจนครบเส้นทาง) ส่วน "เริ่มเส้นใหม่" คือการทิ้งของเดิม
+              ซึ่งเป็นการกระทำที่ย้อนไม่ได้ จึงไม่ควรเป็นค่าเริ่มต้น
+            */}
+            <div className="maptool-pop-row">
+              <button
+                type="button"
+                className={`maptool-chip ${lineMode === 'continue' ? 'is-on' : ''}`}
+                onClick={() => setLineMode('continue')}
+              >
+                <Route size={12} /> ต่อจากเส้นเดิม
+              </button>
+              <button
+                type="button"
+                className={`maptool-chip ${lineMode === 'new' ? 'is-on' : ''}`}
+                onClick={() => setLineMode('new')}
+              >
+                <PenTool size={12} /> เริ่มเส้นใหม่
+              </button>
+            </div>
+            <div className="maptool-pop-hint">
+              {hasLine && lineMode === 'continue'
+                ? 'คลิกต่อจากปลายเส้นเดิมได้เลย · กดยืนยันเพื่อเก็บเป็นท่อนใหม่'
+                : 'คลิกวางจุดไปเรื่อย ๆ · กดยืนยันเพื่อเก็บเส้น'}
+            </div>
+          </div>
+        )}
+
         {open && toolMode === 'warp' && (
           <div className="maptool-pop">
             <div className="maptool-pop-title" style={{ color: 'var(--accent-red)' }}>
@@ -200,7 +240,8 @@ export function MapToolbar({
               <>
                 <div className="maptool-pop-title" style={{ color: 'var(--accent-yellow)' }}>
                   {selectedShape.type === 'polygon' ? 'พื้นที่หลัก'
-                    : selectedShape.type === 'line' ? 'เส้นทาง'
+                    : selectedShape.type === 'line'
+                      ? `เส้นตรง · ท่อนที่ ${selectedShape.index + 1}${lineParts > 1 ? ` จาก ${lineParts}` : ''}`
                       : `สิ่งกีดขวาง #${selectedShape.index + 1}`}
                 </div>
                 <div className="maptool-pop-hint">
@@ -208,8 +249,15 @@ export function MapToolbar({
                 </div>
                 <div className="maptool-pop-row">
                   <button type="button" className="maptool-chip is-danger" onClick={onDeleteShape}>
-                    <Trash2 size={12} /> ลบรูปนี้
+                    <Trash2 size={12} />
+                    {selectedShape.type === 'line' && lineParts > 1 ? ' ลบท่อนนี้' : ' ลบรูปนี้'}
                   </button>
+                  {/* ลบทั้งเส้นรวดเดียว — มีเฉพาะตอนเส้นมีหลายท่อน ไม่งั้นซ้ำกับปุ่มบน */}
+                  {selectedShape.type === 'line' && lineParts > 1 && onDeleteWholeLine && (
+                    <button type="button" className="maptool-chip is-danger" onClick={onDeleteWholeLine}>
+                      <Trash2 size={12} /> ลบทั้งเส้น
+                    </button>
+                  )}
                 </div>
               </>
             ) : (

@@ -20,7 +20,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import { makeLocalFrame } from '../lib/geo';
-import { simplifyPath } from '../lib/simplify';
+import { simplifyPath, buildKeepOut, countObstacleCrossings, boundaryEscape } from '../lib/simplify';
 import { followWaypoints } from '../lib/roverSim';
 import { checkTrainCollisions } from '../lib/trailer';
 import { ROUTE_PATTERNS, buildRoute } from '../lib/routePatterns';
@@ -38,7 +38,7 @@ import { ROUTE_PATTERNS, buildRoute } from '../lib/routePatterns';
  * ได้ทั้งที่จุดที่ส่งขึ้นรถจริงหยุดหมุนหลายสิบครั้ง
  * (วัดกับพื้นที่เต็มลานดอยสะเก็ด แบบปัดหัวมุม: ดิบ 6 มุม · ส่งจริง 43 มุม)
  */
-function score(waypoints, { obstacles, clearance, geo, uploadOpts, nav }) {
+function score(waypoints, { obstacles, clearance, geo, uploadOpts, nav, polygon = null }) {
   const pts = uploadOpts ? simplifyPath(waypoints, uploadOpts).points : waypoints;
 
   const frame = makeLocalFrame(pts[0]);
@@ -57,6 +57,24 @@ function score(waypoints, { obstacles, clearance, geo, uploadOpts, nav }) {
   let lenM = 0;
   for (let i = 1; i < xy.length; i += 1) lenM += Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]);
 
+  /**
+   * ความปลอดภัยต้องวัดได้ทุกหน้า ไม่ใช่เฉพาะโหมดพ่วง
+   *
+   * เดิมตัวเลข "ชนก้อน" มาจาก checkTrainCollisions ซึ่งต้องมีรูปทรงขบวน
+   * หน้าวางแผนปกติไม่มีพ่วง (geo = null) การ์ดจึงไม่แสดงอะไรเลยเรื่องก้อน
+   * ทั้งที่วัดกับแปลงจริงแล้ว "แบบรถไถ" ตัดผ่านก้อน 878 ช่วง และ
+   * "ไถวนซ้าย" 427 ช่วง — สองแบบนี้จงใจออกแบบมาเพื่อพื้นที่โล่ง
+   * แต่ผู้ใช้ไม่มีทางรู้จากการ์ดเลยว่าแปลงของตัวเองไม่เข้าเงื่อนไข
+   *
+   * เส้นกึ่งกลางตัดก้อนกี่ช่วง กับหลุดนอกแปลงไปไกลแค่ไหน วัดได้โดยไม่ต้องมีพ่วง
+   */
+  let crossCount = 0;
+  try {
+    const strict = buildKeepOut(obstacles || [], 0);
+    crossCount = countObstacleCrossings(pts, strict).count;
+  } catch (e) { crossCount = 0; }
+  const esc = boundaryEscape(pts, polygon);
+
   const limit = geo ? (geo.jackknifeDeg || 80) : 80;
   return {
     points: pts.length,
@@ -68,6 +86,11 @@ function score(waypoints, { obstacles, clearance, geo, uploadOpts, nav }) {
     jackM: c ? c.jackknifeSteps * 0.5 : 0,
     hitM: c ? c.obstacleHits * 0.5 : 0,
     outM: c ? (c.boundaryHits || 0) * 0.5 : 0,
+    // เส้นกึ่งกลางตัดผ่านก้อนกี่ช่วง (วัดได้ทุกหน้า ไม่ต้องมีพ่วง)
+    crossCount,
+    // หลุดออกนอกแปลงกี่จุด และไกลสุดกี่เมตร
+    outCount: esc.count,
+    outMaxM: esc.maxM,
     lenM,
     maxHitchDeg: geo ? run.maxHitchDeg : 0,
     timeS: run.timeS,
@@ -195,7 +218,7 @@ export function useRoutePatterns(plan, geo, { pivotAngleDeg = 60, defaultRadius 
           ms,
           ...score(r.waypoints, {
             obstacles: ctx.obstacles, clearance: ctx.clearance, geo,
-            uploadOpts: plan.uploadSimplifyOpts, nav,
+            uploadOpts: plan.uploadSimplifyOpts, nav, polygon: ctx.savedPolygon,
           }),
         };
     } catch (e) {
@@ -259,13 +282,27 @@ export function useRoutePatterns(plan, geo, { pivotAngleDeg = 60, defaultRadius 
    * บอร์ดหยุดหมุนอยู่กับที่ ซึ่งเสียเวลาและทำให้พ่วงพับตามมา
    */
   const best = useMemo(() => {
-    const ok = (results || []).filter((r) => r.ok);
-    if (!ok.length) return {};
-    const pick = (cmp) => ok.slice().sort(cmp)[0].id;
+    const all = (results || []).filter((r) => r.ok);
+    if (!all.length) return {};
+    /**
+     * แบบที่ลากทะลุก้อนไม่ควรได้ป้ายชมเชย
+     *
+     * วัดกับแปลงจริง: "แบบรถไถ" ได้ทั้งป้าย "หยุดหมุนน้อยสุด" และ "สั้นที่สุด"
+     * ทั้งที่เส้นกึ่งกลางตัดผ่านก้อน 14 ช่วง  ผู้ใช้ที่เลือกจากป้ายจะได้
+     * เส้นทางที่วิ่งชนของจริง เพราะป้ายดูแต่ความนุ่มกับความสั้น
+     *
+     * ถ้าไม่มีแบบไหนเลยที่เลี่ยงก้อนได้ ก็ยังติดป้ายให้เหมือนเดิม
+     * (ไม่งั้นหน้าจอจะว่างเปล่าโดยไม่มีคำแนะนำอะไร) แต่การ์ดจะมีป้ายแดงกำกับอยู่แล้ว
+     */
+    const clean = all.filter((r) => !(r.crossCount > 0));
+    const pool = clean.length ? clean : all;
+    const pick = (cmp) => pool.slice().sort(cmp)[0].id;
     return {
       smooth: pick((a, b) => (a.sharp - b.sharp) || (a.jackM - b.jackM)),
       short: pick((a, b) => a.lenM - b.lenM),
-      safe: pick((a, b) => (a.hitM - b.hitM) || (a.jackM - b.jackM)),
+      // "เลี่ยงก้อนดีสุด" ต้องนับการตัดผ่านตัวก้อนก่อน แล้วค่อยดูว่าเฉียดเขตเผื่อแค่ไหน
+      safe: all.slice().sort((a, b) => ((a.crossCount || 0) - (b.crossCount || 0))
+        || (a.hitM - b.hitM) || (a.jackM - b.jackM))[0].id,
     };
   }, [results]);
 

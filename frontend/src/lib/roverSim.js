@@ -150,6 +150,7 @@ export function followWaypoints(xyIn, opts = {}) {
   let mode = 'drive';         // 'drive' | 'pivot' | 'delay' | 'done'
   let delayLeft = 0;
   let pivot = null;           // เหตุการณ์หมุนที่กำลังเกิด
+  let pivotYaw = 0;           // ทิศที่ล็อกไว้ตอนเริ่มหมุน
 
   // ---- สถานะพ่วง ----
   const c = geo ? geo.cfg : null;
@@ -244,6 +245,17 @@ export function followWaypoints(xyIn, opts = {}) {
   const startPivot = (targetYaw) => {
     mode = 'pivot';
     v = 0;
+    /**
+     * ล็อกทิศที่จะหมุนไปไว้ตั้งแต่ตอนเริ่ม ไม่คิดใหม่ทุกก้าว
+     *
+     * รถ skid steer หมุนรอบกลางตัว ตำแหน่งบอร์ด RTK จึงกวาดเป็นวงรัศมี 0.1 ม.
+     * ถ้าจุดหมายอยู่ใกล้กว่านั้นไม่กี่เท่า (เจอจริง: 0.37 ม. ตอนคืบข้ามแถว)
+     * ทิศจากรถถึงจุดหมายจะแกว่งตามการหมุนเอง รถเลยไล่ตามหางตัวเองไม่จบ
+     * (วัดได้: หมุนวน 681,636 ครั้งจนตัวจำลองไม่ยอมจบ)
+     *
+     * บอร์ดจริงก็ล็อกทิศเป้าแล้วหมุนเข้าหาค่านั้นเหมือนกัน
+     */
+    pivotYaw = targetYaw;
     pivot = {
       wp: k - 1, pos: [pos[0], pos[1]], t,
       turnDeg: Math.abs(wrap(targetYaw - yaw)) * R2D,
@@ -306,9 +318,35 @@ export function followWaypoints(xyIn, opts = {}) {
   for (let i = 1; i < xy.length; i += 1) pathLen += Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]);
   const maxT = (pathLen / Math.max(0.05, nav.speed)) * 3 + xy.length * (360 / nav.pivotRateDeg + nav.pivotDelayS + 2) + 60;
 
+  /**
+   * ยามเฝ้าความคืบหน้า — กันรถวนอยู่กับที่จนจบเวลาจำลอง
+   *
+   * เจอจริงบนแปลง "พื้นที่เต็มลานดอยสะเก็ด": รถไปติดที่จุดที่ 826 แล้วหมุนวน
+   * 681,636 ครั้ง จนตัวจำลองใช้เวลาเดินจนครบเพดาน 1,374 นาทีของเวลาจำลอง
+   * ผลคือหน้าเว็บค้างเป็นนาที และได้รายการ "จุดหยุดหมุน" เป็นแสนรายการ
+   *
+   * ความคืบหน้าวัดจาก "ถึงจุดถัดไป" หรือ "วิ่งได้ระยะทางเพิ่ม" เท่านั้น
+   * ไม่นับการหมุน เพราะการวนหมุนอยู่กับที่คืออาการของปัญหานี้พอดี
+   */
+  const STALL_S = 60;          // ไม่คืบหน้านานเท่านี้ (เวลาจำลอง) = ติด
+  const MAX_PIVOTS = 2000;     // มากกว่านี้ไม่ใช่เส้นทางที่ใช้งานได้อยู่แล้ว
+  let lastProgressT = 0;
+  let lastProgressK = k;
+  let lastProgressOdo = 0;
+
   // ถ้าตอนเริ่มหันผิดทางมาก บอร์ดก็หมุนก่อนออกตัวเหมือนกัน (ที่นี่เริ่มหันตรงขาแรกเสมอ)
   while (mode !== 'done' && t < maxT) {
     t += dt;
+
+    if (k !== lastProgressK || odo - lastProgressOdo > 0.5) {
+      lastProgressK = k;
+      lastProgressOdo = odo;
+      lastProgressT = t;
+    } else if (t - lastProgressT > STALL_S || summary.pivots.length > MAX_PIVOTS) {
+      summary.stuck = true;
+      break;
+    }
+
     const dest = xy[k];
 
     if (mode === 'delay') {
@@ -319,11 +357,9 @@ export function followWaypoints(xyIn, opts = {}) {
     }
 
     if (mode === 'pivot') {
-      // หมุนเข้าหาจุดถัดไป (ทิศจากตำแหน่งรถถึงเป้า เหมือนบอร์ด)
       // เป้าอยู่ในรัศมีแล้วก็ไม่ต้องหมุนต่อ — บอร์ดนับว่าถึงแล้ว
       if (Math.hypot(dest[0] - pos[0], dest[1] - pos[1]) <= nav.wpRadius) { endPivot(); record(true); continue; }
-      const want = Math.atan2(dest[1] - pos[1], dest[0] - pos[0]);
-      const err = wrap(want - yaw);
+      const err = wrap(pivotYaw - yaw);
       if (Math.abs(err) <= doneRad) { endPivot(); record(true); continue; }
       const dYaw = Math.sign(err) * Math.min(Math.abs(err), pivotRate * dt);
       const ny = yaw + dYaw;

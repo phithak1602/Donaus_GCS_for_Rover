@@ -2,11 +2,13 @@
 // หน้า "ตั้งค่าระบบ" — ข้อความระบบ / คำสั่งควบคุม / พารามิเตอร์ / WiFi
 // ==========================================
 import React, { useState } from 'react';
-import { Activity, Navigation, Play, RefreshCw, Settings, Wifi } from 'lucide-react';
+import { Activity, HelpCircle, Navigation, Play, RefreshCw, Settings, Sliders, Wifi } from 'lucide-react';
 import * as api from '../lib/api';
 import WifiManager from '../components/settings/WifiManager';
+import { useHelpMode } from '../hooks/useHelpMode';
 
 const TABS = [
+  { id: 'display', label: 'การแสดงผล (Display)', icon: Sliders },
   { id: 'messages', label: 'ข้อความระบบ (Messages)', icon: Activity },
   { id: 'actions', label: 'คำสั่งควบคุม (Actions)', icon: Play },
   { id: 'params', label: 'พารามิเตอร์นำทาง (Nav Params)', icon: Navigation },
@@ -45,11 +47,59 @@ export function SettingsPage({ systemMessages, pixhawkConnected }) {
         </div>
 
         <div className="settings-content">
+          {tab === 'display' && <DisplayTab />}
           {tab === 'messages' && <MessagesTab systemMessages={systemMessages} />}
           {tab === 'actions' && <ActionsTab pixhawkConnected={pixhawkConnected} />}
           {tab === 'params' && <NavParamsTab pixhawkConnected={pixhawkConnected} />}
           {tab === 'wifi' && <WifiManager />}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+/**
+ * แท็บการแสดงผล — ตอนนี้มีเรื่องเดียวคือคำอธิบายในแต่ละแผง
+ *
+ * ค่าปริยายคือเก็บคำอธิบายไว้หลังปุ่ม ! เพราะคนที่ใช้ประจำรู้อยู่แล้วว่าแต่ละช่องคืออะไร
+ * ส่วนคนใหม่หรือคนที่กลับมาใช้หลังหายไปนาน เปิดโหมดกางทั้งหมดได้ที่นี่
+ */
+function DisplayTab() {
+  const { always, setAlways } = useHelpMode();
+
+  return (
+    <div style={{ maxWidth: '800px' }}>
+      <h2 style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <Sliders size={24} color="#38adff" /> การแสดงผล (Display)
+      </h2>
+
+      <div
+        style={{
+          background: 'rgba(255,255,255,0.03)', border: '1px solid var(--panel-border)',
+          borderRadius: '10px', padding: '16px',
+        }}
+      >
+        <label style={{ display: 'flex', gap: 12, alignItems: 'flex-start', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={always}
+            onChange={(e) => setAlways(e.target.checked)}
+            style={{ marginTop: 4, width: 18, height: 18 }}
+          />
+          <span>
+            <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <HelpCircle size={16} color="#38adff" /> แสดงคำอธิบายแบบเต็มทุกแผง
+            </div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 6 }}>
+              ปกติคำอธิบายของแต่ละช่องจะถูกเก็บไว้หลังปุ่ม
+              {' '}<b>!</b>{' '}เพื่อให้แผงสั้นและหาช่องที่จะกรอกได้เร็ว
+              <br />เปิดตัวเลือกนี้แล้วคำอธิบายทั้งหมดจะกางออกให้เห็นตลอดเหมือนก่อน
+              {' '}เหมาะกับคนที่เพิ่งเริ่มใช้ หรือกลับมาใช้หลังจากหายไปนาน
+              <br />คำเตือนและตัวเลขสถานะไม่เคยถูกซ่อน ไม่ว่าจะตั้งค่านี้ไว้แบบไหน
+            </div>
+          </span>
+        </label>
       </div>
     </div>
   );
@@ -101,10 +151,28 @@ const RELAYS = [
 ];
 
 function ActionsTab({ pixhawkConnected }) {
-  const guard = (fn) => async () => {
+  /**
+   * คำสั่งที่ทำให้รถขยับได้ ต้องถามก่อนเสมอ
+   *
+   * ปุ่ม ARM กับปุ่มโหมด AUTO อยู่ติดกันในหน้าเดียว และเป็นปุ่มกดครั้งเดียวจบ
+   * ถ้าเผลอชนโดนตอนรถอยู่ในสนาม รถจะพร้อมขับทันที (ARM) หรือออกวิ่งตาม
+   * ภารกิจทันที (AUTO) โดยไม่มีจังหวะให้ยั้ง
+   *
+   * DISARM / HOLD ไม่ต้องถาม เพราะเป็นการหยุด ซึ่งยิ่งกดง่ายยิ่งดี
+   */
+  const guard = (fn, confirmMsg = null) => async () => {
     if (!pixhawkConnected) return alert('กรุณาเชื่อมต่อบอร์ดก่อน!');
+    if (confirmMsg && !window.confirm(confirmMsg)) return;
     const data = await fn();
     if (data.status !== 'success') alert('คำสั่งล้มเหลว: ' + data.message);
+  };
+
+  /** ข้อความยืนยันของแต่ละโหมด (null = ไม่ต้องถาม) */
+  const MODE_CONFIRM = {
+    AUTO: 'เปลี่ยนเป็นโหมด AUTO?\n\nรถจะเริ่มวิ่งตามภารกิจที่อยู่ในบอร์ดทันทีถ้า ARM อยู่\nตรวจว่าไม่มีคนหรือสิ่งของอยู่ในเส้นทางก่อน',
+    RTL: 'เปลี่ยนเป็นโหมด RTL?\n\nรถจะวิ่งกลับจุดเริ่มต้นเองทันทีถ้า ARM อยู่',
+    MANUAL: 'เปลี่ยนเป็นโหมด MANUAL?\n\nรถจะรับคำสั่งจากรีโมทโดยตรง',
+    HOLD: null,
   };
 
   const box = { background: 'rgba(255,255,255,0.02)', border: '1px solid var(--panel-border)', borderRadius: '12px', padding: '24px' };
@@ -121,7 +189,7 @@ function ActionsTab({ pixhawkConnected }) {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
             <button
               className="donaus-btn"
-              onClick={guard(() => api.sendArm(true))}
+              onClick={guard(() => api.sendArm(true), 'สั่ง ARM?\n\nหลังจากนี้รถพร้อมขับเคลื่อนทันทีที่ได้รับคำสั่งเดินหน้า\nตรวจว่ารถอยู่ในที่โล่งและไม่มีใครอยู่ใกล้ก่อน')}
               style={{ flex: 1, minWidth: '120px', background: 'rgba(0,214,95,0.15)', color: 'var(--accent-green)', borderColor: 'var(--accent-green)', padding: '12px' }}
             >
               ARM
@@ -140,7 +208,7 @@ function ActionsTab({ pixhawkConnected }) {
           <h4 style={{ marginBottom: '16px', color: 'var(--text-secondary)' }}>โหมดการทำงาน (Mode)</h4>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
             {['MANUAL', 'HOLD', 'AUTO', 'RTL'].map((m) => (
-              <button key={m} className="donaus-btn" onClick={guard(() => api.sendMode(m))} style={{ flex: 1, minWidth: '100px', padding: '12px' }}>
+              <button key={m} className="donaus-btn" onClick={guard(() => api.sendMode(m), MODE_CONFIRM[m])} style={{ flex: 1, minWidth: '100px', padding: '12px' }}>
                 {m}
               </button>
             ))}

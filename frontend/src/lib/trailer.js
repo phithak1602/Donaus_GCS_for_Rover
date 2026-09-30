@@ -30,6 +30,7 @@
 // รันทดสอบด้วย  node tests/trailer.mjs  ได้ตรง ๆ
 
 import { makeLocalFrame } from './geo.js';
+import { followWaypoints } from './roverSim.js';
 
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
@@ -740,6 +741,59 @@ function ringToXY(ring, frame) {
  * @param {number} opts.step                ระยะต่อก้าว (เมตร)
  * @param {number} opts.maxReports          จำกัดจำนวนรายงาน
  */
+/**
+ * เดินขบวนไปตามเส้นทาง แล้วเรียก onStep ทุกก้าว — เลือกได้ว่าจะเดินแบบไหน
+ *
+ * 'worst' (ค่าเริ่มต้น)
+ *   runTrain — เดินตรงตามคอร์ดแล้ว "หมุนอยู่กับที่ทุกจุด" เป็นขอบบนแบบเข้มงวด
+ *   ใช้ตอนอยากรู้ว่า "แย่ที่สุดเท่าที่เป็นไปได้คือเท่าไร"
+ *
+ * 'board'
+ *   followWaypoints — วิ่งแบบ ArduPilot จริง (ถึงจุดที่ WP_RADIUS · หยุดหมุน
+ *   เฉพาะมุมเกิน WP_PIVOT_ANGLE · เลี้ยวตามอัตราที่บอร์ดทำได้)
+ *   ใช้ตอนจะ "ชี้จุดให้ผู้ใช้ดูบนแผนที่" เพราะต้องเป็นสิ่งที่เกิดขึ้นจริง
+ *
+ * ทำไมต้องแยก
+ * ----------
+ * แบบ worst หมุนอยู่กับที่ทุก waypoint รวมถึงจุดที่บอร์ดวิ่งผ่านเฉย ๆ
+ * ทุกการหมุนปลอมทำให้มุมพับพุ่งขึ้นชั่วขณะ แล้วถูกนับเป็น "พ่วงพับ" ทั้งที่
+ * ของจริงไม่เกิด  วัดกับแปลงจริง (แถวขนาน): 192 ก้าว -> 22 ก้าว ที่พับจริง
+ * และบางแปลง 40 -> 2  จุดแดงบนแผนที่ส่วนใหญ่จึงเป็นการเตือนเกินจริง
+ */
+function driveTrain(xy, geo, opts, onStep) {
+  if (opts.drive !== 'board') {
+    return runTrain(xy, geo, { step: opts.step, maxTurnDeg: opts.maxTurnDeg, onStep });
+  }
+  const c = geo.cfg;
+  let steps = 0;
+  let maxHitchDeg = 0;
+  const run = followWaypoints(xy, {
+    nav: opts.nav,
+    geo,
+    recordStepM: opts.step,
+    recordStepDeg: 3,
+    onState: (st) => {
+      steps += 1;
+      const ah = Math.abs(st.hitchDeg);
+      if (ah > maxHitchDeg) maxHitchDeg = ah;
+      onStep({
+        index: st.wp,
+        pos: st.pos,
+        u: st.u,
+        psi: st.psi,
+        hitch: st.hitch,
+        axle: st.axle,
+        hitchDeg: st.hitchDeg,
+        mode: st.mode,
+        rover: bodyRect(st.pos, st.u, c.rtkFromFront, geo.rtkToRear, c.roverW / 2),
+        trailer: bodyRect(st.axle, [Math.cos(st.psi), Math.sin(st.psi)],
+          geo.axleToFront, c.axleToRear, c.trailerW / 2),
+      });
+    },
+  });
+  return { steps, maxHitchDeg, stuck: run.stuck, reachedEnd: run.ok };
+}
+
 export function checkTrainCollisions(points, geo, opts = {}) {
   const {
     obstacles = [],
@@ -805,9 +859,22 @@ export function checkTrainCollisions(points, geo, opts = {}) {
   let firstHitLatLng = null;
   let lastReportIndex = -999;
 
+  /**
+   * จุดที่เตือนบนแผนที่ต้องเป็น "หนึ่งจุดต่อหนึ่งช่วงที่มีปัญหา"
+   *
+   * ตัวตรวจเดินทีละ 0.4 ม. ช่วงที่พ่วงพับยาว 20 ม. จึงกลายเป็นจุดแดง 50 จุด
+   * เรียงติดกันเป็นพรืด ผู้ใช้อ่านไม่ออกว่าตกลงมีปัญหากี่แห่ง
+   * รวมจุดที่อยู่ในช่วงเดียวกัน (ห่างไม่เกิน 3 ม. และเป็นเรื่องเดียวกัน) ให้เหลือจุดเดียว
+   */
+  const lastHit = {};
   const report = (kind, st, detail) => {
     if (firstHitLatLng === null) firstHitLatLng = frame.toLatLng(st.pos);
-    if (hitPoints.length < 400) hitPoints.push(frame.toLatLng(st.pos));
+    const prev = lastHit[kind];
+    const far = !prev || Math.hypot(st.pos[0] - prev[0], st.pos[1] - prev[1]) > 3;
+    if (far) {
+      lastHit[kind] = [st.pos[0], st.pos[1]];
+      if (hitPoints.length < 400) hitPoints.push({ latlng: frame.toLatLng(st.pos), kind, detail });
+    }
     // ยุบรายงานที่ติดกันให้เหลืออันเดียว ไม่งั้นการชนช่วงเดียวจะกลายเป็นร้อยบรรทัด
     if (reports.length < maxReports && st.index - lastReportIndex > 0) {
       lastReportIndex = st.index;
@@ -815,10 +882,7 @@ export function checkTrainCollisions(points, geo, opts = {}) {
     }
   };
 
-  const res = runTrain(xy, geo, {
-    step,
-    maxTurnDeg,
-    onStep: (st) => {
+  const res = driveTrain(xy, geo, { step, maxTurnDeg, drive: opts.drive, nav: opts.nav }, (st) => {
       // ---- มุมพับ ----
       if (checkJackknife && Math.abs(st.hitchDeg) >= jackLimit) {
         jackknifeSteps += 1;
@@ -864,8 +928,7 @@ export function checkTrainCollisions(points, geo, opts = {}) {
           }
         }
       }
-    },
-  });
+    });
 
   return {
     obstacleHits,
@@ -877,6 +940,8 @@ export function checkTrainCollisions(points, geo, opts = {}) {
     jackknifeLegs: jackknifeLegs.size,
     steps: res.steps,
     maxHitchDeg: res.maxHitchDeg,
+    // ตัวจำลองวิ่งไม่ถึงปลายทาง (เฉพาะโหมด board) — ตัวเลขจะไม่ครบทั้งเส้น
+    stuck: !!res.stuck,
     reports,
     hitPoints,
     firstHitLatLng,

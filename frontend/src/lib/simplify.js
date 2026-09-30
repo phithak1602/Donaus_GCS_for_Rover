@@ -616,11 +616,18 @@ export function simplifyPath(points, opts = {}) {
    * แต่จุดซ้ำเป๊ะ ๆ ลบได้เสมอ — ขา A→ถัดไป มีอยู่แล้ว รูปเส้นทางไม่เปลี่ยนเลย
    * ถ้าเก็บไว้ บอร์ดได้ waypoint ที่ทับกันซึ่งทิศของขาหาค่าไม่ได้
    * (วัดกับ a.json แบบข้ามแถว: 7 จุดซ้ำ)
+   *
+   * เกณฑ์ 5 ซม. ไม่ใช่ 0
+   * --------------------
+   * บอร์ดเก็บพิกัดเป็นจำนวนเต็ม (องศา x 1e7) ซึ่งละเอียดราว 1.1 ซม.
+   * จุดที่ห่างกันไม่ถึงเท่านั้นจึงกลายเป็นจุดเดียวกันบนบอร์ดอยู่ดี
+   * (เจอจริงบนแปลงสนามกอล์ฟ: คู่ที่ห่างกัน 1.09 ซม. ซึ่งเกณฑ์ 1 ซม. จับไม่ได้)
+   * 5 ซม. ยังห่างจาก WP_RADIUS (30 ซม.) หกเท่า จึงไม่ไปแตะขาที่มีความหมายจริง
    */
   const finalPts = [];
   for (const p of curved.points) {
     const q = finalPts[finalPts.length - 1];
-    if (q && distanceM(q, p) < 0.01) continue;
+    if (q && distanceM(q, p) < 0.05) continue;
     finalPts.push(p);
   }
   // จุดสุดท้ายต้องเป็นจุดจบจริงเสมอ (ถ้าซ้ำกับตัวก่อนหน้า ให้ใช้ตัวจริงแทน)
@@ -872,4 +879,50 @@ export function auditPath(points, { wpRadius = 2.0 } = {}) {
   }
 
   return warnings;
+}
+
+/**
+ * เส้นทางหลุดออกนอกขอบเขตที่ผู้ใช้วาดไปไกลแค่ไหน
+ *
+ * ทำไมต้องมี
+ * ---------
+ * ตัวสร้างเส้นทางบางแบบยอมออกนอกแปลงเมื่อไม่มีทางอื่นจริง ๆ (เช่นก้อนคร่อม
+ * ขอบแปลงจนช่องที่เหลือแคบกว่าระยะเผื่อ) ซึ่งเป็นการเลือกที่ตั้งใจ — ความ
+ * ปลอดภัยของตัวรถมาก่อนกรอบที่วาด  แต่เดิมไม่มีใครบอกผู้ใช้เลยสักที่
+ * ทั้งที่นอกแปลงอาจเป็นถนน  วัดกับแปลงจริงเจอหลุดไป 1.6 เมตร
+ *
+ * คืนจำนวนจุดที่หลุด และระยะที่ไกลที่สุดจากขอบ (เมตร)
+ */
+export function boundaryEscape(points, polygon, tolM = 0.3) {
+  const empty = { count: 0, maxM: 0, firstIndex: -1 };
+  if (!points || points.length < 1 || !polygon || polygon.length < 3) return empty;
+  let poly;
+  let edge;
+  try {
+    const ring = polygon.map((q) => [q[1], q[0]]);
+    if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) {
+      ring.push(ring[0]);
+    }
+    poly = turf.polygon([ring]);
+    edge = turf.lineString(ring);
+  } catch (e) {
+    return empty;
+  }
+
+  let count = 0;
+  let maxM = 0;
+  let firstIndex = -1;
+  for (let i = 0; i < points.length; i += 1) {
+    try {
+      const pt = turf.point([points[i][1], points[i][0]]);
+      if (turf.booleanPointInPolygon(pt, poly)) continue;
+      const d = turf.pointToLineDistance(pt, edge, { units: 'meters' });
+      // เผื่อไว้เล็กน้อย เพราะเส้นทางจงใจแตะขอบ และ turf ปัดเศษระดับเซนติเมตร
+      if (d <= tolM) continue;
+      count += 1;
+      if (firstIndex < 0) firstIndex = i;
+      if (d > maxM) maxM = d;
+    } catch (e) { /* ข้ามจุดที่คำนวณไม่ได้ */ }
+  }
+  return { count, maxM, firstIndex };
 }

@@ -16,8 +16,10 @@ def _payload(req: MissionFileRequest):
     return {
         "savedPolygon": req.savedPolygon,
         "savedLine": req.savedLine,
+        "lineBreaks": req.lineBreaks,
         "obstacles": req.obstacles,
         "generatedWaypoints": req.generatedWaypoints,
+        "station": req.station,
     }
 
 

@@ -8,6 +8,8 @@
 //   3. สร้างภารกิจด้วย frame/command ชุดเดียวกับ Mission Planner
 //   4. ตั้งค่า WP_RADIUS ให้บอร์ดหลังอัปโหลด เหมือนที่ MP ทำใน saveWPs()
 import React from 'react';
+
+import InfoTip, { TipLabel } from '../common/InfoTip';
 import { Navigation, FileDown, FileUp, Send, Download, ShieldAlert } from 'lucide-react';
 import CollapsibleSection from '../common/CollapsibleSection';
 import { capacitySource } from '../../lib/missionCapacity';
@@ -73,10 +75,9 @@ export function MissionPlannerSection({
       >
         <input type="checkbox" checked={mpCompat} onChange={(e) => setMpCompat(e.target.checked)} />
         <span>
-          ส่งภารกิจแบบเดียวกับ Mission Planner
-          <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+          <TipLabel text="ส่งภารกิจแบบเดียวกับ Mission Planner">
             ลดหมุดให้เหลือเฉพาะจุดเลี้ยว — แก้อาการรถวิ่งส่าย/เลื้อย
-          </div>
+          </TipLabel>
         </span>
       </label>
 
@@ -112,6 +113,10 @@ export function MissionPlannerSection({
               >
                 {vehicleWpRadius != null ? `${vehicleWpRadius.toFixed(2)} ม.` : '— (ยังไม่ได้อ่าน)'}
               </div>
+              {/*
+                บรรทัดนี้ไม่ย้ายเข้าปุ่ม ! — ต้องเห็นตลอด เพราะเป็นตัวบอกว่าเลขข้างบน
+                อ่านมาจากบอร์ดจริง หรือยังเป็นค่าอ้างอิงที่ตั้งไว้ก่อน
+              */}
               <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginTop: 2 }}>
                 {vehicleWpRadius != null ? 'อ่านจากบอร์ดแล้ว' : `ใช้ค่าอ้างอิง ${effectiveWpRadius} ม.`}
               </div>
@@ -126,10 +131,9 @@ export function MissionPlannerSection({
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer', marginBottom: '8px', fontSize: '0.8rem' }}>
             <input type="checkbox" checked={writeWpRadius} onChange={(e) => setWriteWpRadius(e.target.checked)} />
             <span>
-              เขียน WP_RADIUS ลงบอร์ดตอนอัปโหลด
-              <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>
+              <TipLabel text="เขียน WP_RADIUS ลงบอร์ดตอนอัปโหลด">
                 ปิดไว้ = ไม่แตะค่าที่จูนไว้ (เหมือน Mission Planner ที่เขียนค่าเดิมกลับไป)
-              </div>
+              </TipLabel>
             </span>
           </label>
 
@@ -287,9 +291,19 @@ export function MissionPlannerSection({
   );
 }
 
-const Row = ({ label, value, highlight }) => (
+/**
+ * แถวตัวเลขสรุปหนึ่งบรรทัด
+ *
+ * hint เคยถูกส่งเข้ามาแต่ไม่เคยถูกวาดออกไป (ตัวคอมโพเนนต์รับแค่ label/value/highlight)
+ * ข้อความ "เพดานของบอร์ดมาจากไหน" จึงหายไปเงียบ ๆ ตั้งแต่ต้น
+ * ตอนนี้ให้โผล่ในปุ่ม ! ซึ่งได้ข้อมูลคืนมาโดยไม่เพิ่มข้อความรกบนหน้า
+ */
+const Row = ({ label, value, highlight, hint = null }) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-    <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+    <span style={{ color: 'var(--text-secondary)' }}>
+      {label}
+      {hint && <InfoTip label={label}>{hint}</InfoTip>}
+    </span>
     <span style={{ fontWeight: 600, color: highlight ? 'var(--accent-green)' : 'var(--text-primary)' }}>{value}</span>
   </div>
 );

@@ -39,6 +39,16 @@ export function useTelemetry() {
   useEffect(() => {
     let ws;
     let reconnectTimer;
+    /**
+     * ปิดแล้วต้องไม่ต่อกลับ
+     *
+     * onclose ทำงานหลัง cleanup เสมอ ถ้าไม่มีธงนี้ ตัวที่เพิ่งถูกปิดจะตั้งเวลา
+     * ต่อใหม่อีก 2 วินาที ทั้งที่ถูกถอดไปแล้ว  กลายเป็นซ็อกเก็ตผีที่ต่อกลับ
+     * ไปเรื่อย ๆ คู่ขนานกับตัวจริง (React StrictMode ตอน dev ถอด-ใส่ effect
+     * หนึ่งรอบเสมอ จึงเกิดทุกครั้งที่เปิดหน้า) ผลคือ telemetry มาซ้ำสองทาง
+     * และการแจ้งเตือนเด้งซ้ำ
+     */
+    let closed = false;
 
     const handleAlerts = (alerts) => {
       const now = Date.now();
@@ -123,12 +133,14 @@ export function useTelemetry() {
       };
 
       ws.onclose = () => {
+        if (closed) return;
         reconnectTimer = setTimeout(connect, 2000);
       };
     };
 
     connect();
     return () => {
+      closed = true;
       clearTimeout(reconnectTimer);
       if (ws) ws.close();
     };

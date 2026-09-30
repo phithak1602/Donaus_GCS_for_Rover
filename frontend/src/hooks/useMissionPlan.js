@@ -42,6 +42,14 @@ function polygonArea(poly) {
 export function useMissionPlan(options = {}) {
   // ---- รูปทรงที่ผู้ใช้วาด ----
   const [savedLine, setSavedLine] = useState([]);
+  /**
+   * รอยต่อของ "ท่อน" บนเส้นตรงที่วาดต่อกันมา
+   *
+   * เก็บเป็นดัชนีจุดที่แต่ละท่อนใหม่เริ่ม เส้นยังเป็นจุดเรียงชุดเดียวเหมือนเดิม
+   * ตัวคำนวณเส้นทาง/ไฟล์บันทึก/เครื่องมือแถวขนาน จึงไม่ต้องรู้จักเรื่องท่อนเลย
+   * มีไว้เพื่อให้ "ลบเฉพาะท่อนที่วาดผิด" ได้ โดยไม่ต้องลบทั้งเส้นแล้ววาดใหม่
+   */
+  const [lineBreaks, setLineBreaks] = useState([]);
   const [savedPolygon, setSavedPolygon] = useState([]);
   const [obstacles, setObstacles] = useState([]);
 
@@ -428,6 +436,7 @@ export function useMissionPlan(options = {}) {
 
   const clearAll = useCallback(() => {
     setSavedLine([]);
+    setLineBreaks([]);
     setSavedPolygon([]);
     setObstacles([]);
     setRawWaypoints([]);
@@ -440,6 +449,8 @@ export function useMissionPlan(options = {}) {
     const poly = data.savedPolygon || [];
     setSavedPolygon(poly);
     setSavedLine(data.savedLine || []);
+    // ไฟล์เก่าไม่มีคีย์นี้ = ถือว่าทั้งเส้นเป็นท่อนเดียว
+    setLineBreaks(Array.isArray(data.lineBreaks) ? data.lineBreaks : []);
     setObstacles(data.obstacles || []);
     const wps = data.generatedWaypoints || [];
     setRawWaypoints(wps);
@@ -454,6 +465,7 @@ export function useMissionPlan(options = {}) {
   return {
     // รูปทรง
     savedLine, setSavedLine,
+    lineBreaks, setLineBreaks,
     savedPolygon, setSavedPolygon,
     obstacles, setObstacles,
     station, setStation,

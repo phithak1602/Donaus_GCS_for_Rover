@@ -37,7 +37,15 @@
     "test:capacity": "node tests/capacity.mjs",
     "test:mapperf": "node tests/mapperf.mjs",
     "test:roversim": "node tests/roversim.mjs",
-    "test:pivotrepair": "node tests/pivotrepair.mjs"
+    "test:pivotrepair": "node tests/pivotrepair.mjs",
+    "test:pathedit": "node tests/pathedit.mjs",
+    "test:lineparts": "node tests/lineparts.mjs",
+    "test:mapzoom": "node tests/mapzoom.mjs",
+    "test:jsximports": "node tests/jsximports.mjs",
+    "test:infotip": "node tests/infotip.mjs",
+    "test:fullchain": "node tests/fullchain.mjs",
+    "test:fuzzroutes": "node tests/fuzzpatterns.mjs",
+    "test:safety": "node tests/safety.mjs"
   },
   "dependencies": {
     "@turf/turf": "^7.3.5",

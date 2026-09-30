@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, Marker, Polygon, Polyline } from 'react-leaflet';
 import * as turf from '@turf/turf';
 import {
-  MapPin, Menu, Navigation, Route, X, Map as MapIcon,
+  MapPin, Menu, Navigation, Pencil, Route, X, Map as MapIcon,
 } from 'lucide-react';
 
 import { DEFAULT_CENTER } from '../config';
@@ -19,8 +19,13 @@ import {
 
 import { dotIcon, getSimRoverIcon, stationIcon } from '../components/map/icons';
 import StationLegEditor from '../components/map/StationLegEditor';
+import PathEditor from '../components/map/PathEditor';
 import { legRangeOf, legsAttached, resyncStationLegs } from '../lib/stationRoute';
-import { MapEvents, MapInvalidator, MapMouseTracker, MapWarper, CenterMapButton, WarpMarker } from '../components/map/MapControls';
+import { partPolyline } from '../lib/lineParts';
+import { ZOOM_MAX, ZOOM_SNAP } from '../lib/mapZoom';
+import {
+  MapEvents, MapInvalidator, MapMouseTracker, MapWarper, CenterMapButton, MapZoomControl, WarpMarker,
+} from '../components/map/MapControls';
 import { MissionPath, RoverMarker, SatelliteTiles, UploadPoints } from '../components/map/layers';
 import { ShapeEditor } from '../components/map/ShapeEditor';
 import { DrawGuides } from '../components/map/DrawGuides';
@@ -33,9 +38,11 @@ import { MissionInfoSection, SimulationSection } from '../components/planner/Mis
 import RoutePatternSection from '../components/planner/RoutePatternSection';
 import TextRouteSection from '../components/planner/TextRouteSection';
 import StationSection from '../components/planner/StationSection';
+import PathEditSection from '../components/planner/PathEditSection';
 import CollapsibleSection from '../components/common/CollapsibleSection';
 import { LoadingOverlay } from '../components/common/Feedback';
 import { useRoutePatterns } from '../hooks/useRoutePatterns';
+import { usePathEdit } from '../hooks/usePathEdit';
 import { simParamsFromBoard } from '../lib/roverSim';
 import MissionManagerModal from '../components/modals/MissionManagerModal';
 
@@ -303,6 +310,51 @@ export function PlannerPage({
   const legHandlersRef = useRef(legEdit);
   useEffect(() => { legHandlersRef.current = legEdit; });
 
+  /**
+   * ช่วงจุดที่แก้ได้ด้วยแผง "แก้ไขเส้นทางเอง"
+   *
+   * ตัดหัว-ท้ายที่เป็นขาเชื่อมจุดจอดออก เพราะขาเชื่อมมีตัวแก้ของตัวเองอยู่แล้ว
+   * และการแทรก/ลบจุดตรงนั้นทำให้จำนวนจุดหัว-ท้ายเพี้ยนจนขาเชื่อมหลุด
+   */
+  const editRange = useMemo(() => {
+    const last = Math.max(0, plan.rawWaypoints.length - 1);
+    if (!legRange) return { from: 0, to: last };
+    return { from: legRange.head, to: last - legRange.tail };
+  }, [legRange, plan.rawWaypoints.length]);
+
+  const pathEdit = usePathEdit(plan, {
+    nav: boardNav,
+    geo: trainGeo || null,
+    // หน้าโหมดพ่วงเตือนทั้งมุมที่รถหยุดหมุน และมุมที่พ่วงพับจนชนตัวรถ
+    checkJackknife: !!trainGeo,
+    pivotAngleDeg: Number(board?.params?.WP_PIVOT_ANGLE) || 60,
+    radius: trainGeo ? trainGeo.recommendedRadius : (plan.cornerRadiusM || 1.0),
+    minRadius: trainGeo ? trainGeo.recommendedRadius * 0.6 : (plan.cornerMinRadiusM || 0.5),
+    range: editRange,
+  });
+
+  /** ลาก/แทรก/ลบจุดจากแผนที่ — เก็บประวัติให้ก่อนทุกครั้ง */
+  const pathEditOps = {
+    onMove: (idx, latlng) => {
+      const next = [...plan.rawWaypoints];
+      next[idx] = latlng;
+      pathEdit.commit(next);
+    },
+    onDelete: (idx) => {
+      if (plan.rawWaypoints.length <= 3) return;
+      pathEdit.commit(plan.rawWaypoints.filter((_, i) => i !== idx));
+    },
+    onInsert: (idx, latlng) => {
+      const next = [...plan.rawWaypoints];
+      next.splice(idx, 0, latlng);
+      pathEdit.commit(next);
+    },
+    // คลิกหมุด = เลือกจุดนั้น ปุ่มในแผงจะทำงานกับจุดนี้
+    onSelect: (idx) => pathEdit.pickPoint(idx),
+  };
+  const pathEditRef = useRef(pathEditOps);
+  useEffect(() => { pathEditRef.current = pathEditOps; });
+
   // ---- หมุด waypoint ----
   const updateWaypoint = (idx, e) => {
     const real = removeOffset(e.target.getLatLng(), currentOffset);
@@ -426,6 +478,7 @@ export function PlannerPage({
           name: 'active',
           savedPolygon: plan.savedPolygon,
           savedLine: plan.savedLine,
+          lineBreaks: plan.lineBreaks,
           obstacles: plan.obstacles,
           generatedWaypoints: plan.rawWaypoints,
         })
@@ -506,6 +559,8 @@ export function PlannerPage({
     name,
     savedPolygon: plan.savedPolygon,
     savedLine: plan.savedLine,
+    // รอยต่อของท่อนเส้นตรง — ไฟล์เก่าไม่มีคีย์นี้ ถือว่าทั้งเส้นเป็นท่อนเดียว
+    lineBreaks: plan.lineBreaks,
     obstacles: plan.obstacles,
     generatedWaypoints: plan.rawWaypoints,
     // ไฟล์เก่าไม่มีคีย์นี้ ตัวโหลดจึงต้องรับ undefined ได้ (ดู loadPlan)
@@ -640,6 +695,11 @@ export function PlannerPage({
         selectedShape={draw.selectedShape}
         setSelectedShape={draw.setSelectedShape}
         onDeleteShape={draw.deleteSelectedShape}
+        onDeleteWholeLine={draw.deleteWholeLine}
+        lineMode={draw.lineMode}
+        setLineMode={draw.setLineMode}
+        lineParts={draw.lineParts.length}
+        hasLine={plan.savedLine.length > 0}
         onResetOffset={() => setMapOffset({ dLat: 0, dLng: 0 })}
         station={plan.station}
         onUseRoverAsStation={() => {
@@ -661,9 +721,13 @@ export function PlannerPage({
             hint={draw.toolMode === 'obstacle'
               && (draw.obstacleType === 'circle' || draw.obstacleType === 'rectangle')
               ? 'คลิกจุดที่สองเพื่อปิดรูป'
-              : 'คลิกบนแผนที่ไปเรื่อย ๆ เพื่อเก็บจุด'}
+              : draw.continuingLine
+                ? 'คลิกต่อจากปลายเส้นเดิม · จุดเดียวก็ยืนยันได้'
+                : 'คลิกบนแผนที่ไปเรื่อย ๆ เพื่อเก็บจุด'}
             canFinish={
-              (draw.toolMode === 'line' && draw.draftPoints.length >= 2)
+              // ต่อเส้นเดิม: จุดเดียวก็เป็นช่วงใหม่แล้ว (นับจากปลายเส้นเดิม)
+              (draw.toolMode === 'line'
+                && draw.draftPoints.length >= (draw.continuingLine ? 1 : 2))
               || (draw.toolMode === 'polygon' && draw.polygonType === 'polygon'
                 && draw.draftPoints.length >= 3)
               || (draw.toolMode === 'obstacle' && draw.obstacleType === 'polygon'
@@ -676,7 +740,25 @@ export function PlannerPage({
       />
 
       <div style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
-        <MapContainer key="planner-map" center={DEFAULT_CENTER} zoom={18} style={{ width: '100%', height: '100%' }} zoomControl={false}>
+        {/*
+          ซูมละเอียด
+          --------
+          zoomSnap = ระดับที่เล็กที่สุดที่แผนที่หยุดได้ (ค่าเริ่มต้นของ Leaflet คือ 1
+          ซึ่ง 1 ระดับ = กำลังขยายเพิ่มเท่าตัว เลื่อนลูกกลิ้งทีเดียวภาพจึงกระโดด)
+          wheelPxPerZoomLevel สูงขึ้น = ต้องหมุนลูกกลิ้งมากขึ้นต่อหนึ่งระดับ
+          ทั้งสองค่านี้ทำให้หมุนลูกกลิ้งแล้วซูมค่อย ๆ ขยับทีละนิด
+        */}
+        <MapContainer
+          key="planner-map"
+          center={DEFAULT_CENTER}
+          zoom={18}
+          style={{ width: '100%', height: '100%' }}
+          zoomControl={false}
+          zoomSnap={ZOOM_SNAP}
+          zoomDelta={0.25}
+          wheelPxPerZoomLevel={140}
+          maxZoom={ZOOM_MAX}
+        >
           <SatelliteTiles />
           <MapInvalidator />
           <MapEvents
@@ -688,6 +770,8 @@ export function PlannerPage({
           />
           <MapMouseTracker targetRef={cursorRef} />
           <MapWarper target={warpTarget} setTarget={setWarpTarget} />
+          {/* กดข้ามไปจุดที่เกินเกณฑ์ทีละจุด — ซูมใกล้กว่าปกติเพื่อให้เห็นหัวมุมชัด */}
+          <MapWarper target={pathEdit.flyTarget} setTarget={pathEdit.setFlyTarget} zoom={20} />
           {draw.toolMode === 'warp' && (
             <WarpMarker
               initialPos={[telemetry.lat || DEFAULT_CENTER[0], telemetry.lng || DEFAULT_CENTER[1]]}
@@ -695,6 +779,7 @@ export function PlannerPage({
               onOffsetChange={setMapOffset}
             />
           )}
+          <MapZoomControl />
           <CenterMapButton
             lat={applyOffset([telemetry.lat, telemetry.lng], currentOffset)[0]}
             lng={applyOffset([telemetry.lat, telemetry.lng], currentOffset)[1]}
@@ -724,14 +809,44 @@ export function PlannerPage({
             );
           })}
 
-          {/* รูปทรงที่บันทึกไว้ */}
-          {plan.savedLine.length > 0 && (
+          {/*
+            เส้นตรงที่บันทึกไว้ — วาดทีละ "ท่อน" เพื่อให้คลิกเลือกลบทีละท่อนได้
+            ท่อนถัดไปวาดคร่อมจุดสุดท้ายของท่อนก่อนหน้า เส้นจึงต่อเนื่องสนิท
+            ไม่ขาดเป็นช่วง ๆ ตรงรอยต่อ
+          */}
+          {draw.lineParts.map((part) => {
+            const picked = draw.selectedShape?.type === 'line' && draw.selectedShape?.index === part.index;
+            return (
+              <Polyline
+                key={`line-part-${part.index}`}
+                ref={picked ? draw.selectedShapeRef : null}
+                positions={applyOffset(partPolyline(plan.savedLine, part), currentOffset)}
+                color={picked ? '#fff' : 'var(--accent-yellow)'}
+                weight={picked ? 6 : 4}
+                eventHandlers={{ click: selectShape({ type: 'line', index: part.index }) }}
+              />
+            );
+          })}
+
+          {/*
+            เส้นประจากปลายเส้นเดิมถึงจุดที่กำลังวาด
+            ------------------------------------
+            บอกให้เห็นตั้งแต่ก่อนกดยืนยันว่า "ท่อนใหม่จะต่อจากตรงนี้"
+            ไม่งั้นผู้ใช้ไม่รู้ว่ากำลังต่อเส้นเดิมอยู่หรือกำลังวาดเส้นใหม่
+          */}
+          {draw.continuingLine && plan.savedLine.length > 0
+            && (draw.draftPoints.length > 0 || draw.previewPoint) && (
             <Polyline
-              ref={draw.selectedShape?.type === 'line' ? draw.selectedShapeRef : null}
-              positions={applyOffset(plan.savedLine, currentOffset)}
+              positions={applyOffset(
+                [plan.savedLine[plan.savedLine.length - 1],
+                  draw.draftPoints[0] || draw.previewPoint],
+                currentOffset
+              )}
               color="var(--accent-yellow)"
-              weight={4}
-              eventHandlers={{ click: selectShape({ type: 'line', index: -1 }) }}
+              weight={2}
+              dashArray="6 6"
+              opacity={0.8}
+              interactive={false}
             />
           )}
           {plan.savedPolygon.length > 0 && (
@@ -818,9 +933,24 @@ export function PlannerPage({
             waypoints={missionOnly}
             indexOffset={legRange ? legRange.head : 0}
             currentOffset={currentOffset}
-            draggable
+            // ระหว่างเปิดโหมดแก้ไข ให้ PathEditor เป็นเจ้าของหมุดคนเดียว
+            // ไม่งั้นเส้นทางสั้น ๆ จะมีหมุดสองชั้นซ้อนกันแล้วจับผิดตัว
+            draggable={!pathEdit.enabled}
             onDrag={updateWaypoint}
             onDelete={deleteWaypoint}
+          />
+
+          {/* หมุดแก้ไขเส้นทางเอง — วาดเฉพาะจุดที่อยู่ในจอ */}
+          <PathEditor
+            waypoints={plan.rawWaypoints}
+            currentOffset={currentOffset}
+            enabled={pathEdit.enabled}
+            range={editRange}
+            problems={pathEdit.problems}
+            selectedIndex={pathEdit.current ? pathEdit.current.index : null}
+            pickedIndex={pathEdit.picked}
+            preview={pathEdit.preview}
+            handlersRef={pathEditRef}
           />
 
           {/*
@@ -997,6 +1127,31 @@ export function PlannerPage({
                       : `${routes.patterns.length} รูปแบบ`}
                   >
                     <RoutePatternSection routes={routes} />
+                  </CollapsibleSection>
+                )}
+
+                {/*
+                  แก้ไขเส้นทางเอง — มีทั้งสองหน้า
+                  ---------------------------
+                  ปุ่มคำนวณกับแผงลดจุดหยุดหมุนจัดการได้เกือบหมด แต่หน้างานมีเงื่อนไข
+                  ที่ระบบไม่รู้ (ดินอ่อนตรงนั้น · มีคนยืน · ต้นไม้ที่ยังไม่ได้วาด)
+                  จึงต้องขยับเองได้ โดยยังเห็นว่ามุมไหนเกินเกณฑ์อยู่
+                */}
+                {plan.rawWaypoints.length >= 3 && (
+                  <CollapsibleSection
+                    id="pathedit"
+                    title="แก้ไขเส้นทางเอง"
+                    icon={<Pencil size={15} />}
+                    accent="var(--accent-yellow)"
+                    summary={pathEdit.enabled
+                      ? `${pathEdit.problems.length} จุดที่เกินเกณฑ์`
+                      : 'ปิดอยู่'}
+                  >
+                    <PathEditSection
+                      edit={pathEdit}
+                      pivotAngleDeg={Number(board?.params?.WP_PIVOT_ANGLE) || 60}
+                      jackknifeDeg={trainGeo ? trainGeo.jackknifeDeg : null}
+                    />
                   </CollapsibleSection>
                 )}
 

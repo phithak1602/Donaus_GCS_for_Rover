@@ -44,8 +44,9 @@ import * as turf from '@turf/turf';
 import { filletPath } from './arcPath.js';
 import { makeLocalFrame } from './geo.js';
 import { checkTrainCollisions } from './trailer.js';
-import { generatePath, repairObstacleCrossings, routeAroundObstacles } from './pathPlanner.js';
+import { generatePath, repairObstacleCrossings } from './pathPlanner.js';
 import { decomposeCells, orderCells } from './cellDecomp.js';
+import { buildKeepOut, countObstacleCrossings } from './simplify.js';
 import { roundPivotCorners } from './pivotTurns.js';
 import {
   makeAreaGuard, bestJoin, sampleLine, angBetween, splitRows, makeTrimmer,
@@ -203,13 +204,32 @@ function rowsRoute(ctx, rowPattern) {
      * พับตามรัศมี "สะสม" ตลอดช่วงโค้ง ไม่ใช่ทีละจุด  เมื่อรู้รูปทรงขบวนจึง
      * ควรวัดของจริงไปเลย
      */
+    /**
+     * เทียบสองทางเลือกแบบ "ชนก้อนมาก่อนเสมอ"
+     *
+     * เดิมรวมเป็นคะแนนเดียว (พ่วงพับ x2 + ชนก้อน) ซึ่งแปลว่ายอมวิ่งทับก้อน
+     * ได้ถ้าแลกกับการพับที่น้อยลง  การสุ่มทดสอบจับได้ว่ามันเลือกทางที่
+     * ลากทะลุก้อนจริง ๆ (ขายาว 33 ม. พาดผ่านก้อนกลางแปลง)
+     *
+     * พับแล้วหยุดตั้งลำใหม่ได้ แต่ชนแล้วของเสียหาย — และบอร์ดไม่รู้จัก
+     * สิ่งกีดขวางเลย จึงไม่มีอะไรหยุดรถได้  การชนจึงต้องมาก่อนเสมอ
+     * แล้วค่อยใช้ความนุ่มเป็นตัวตัดสินเมื่อชนเท่ากัน
+     */
+    const strictRings = buildKeepOut(ctx.obstacles || [], 0);
     const cost = (pts) => {
-      if (!ctx.geo) return curveScore(pts, ctx);
-      const c = checkTrainCollisions(pts, ctx.geo, {
-        obstacles: ctx.obstacles, step: 0.5,
-      });
-      // พ่วงพับสำคัญกว่าการชนก้อน เพราะพับแล้วต้องหยุดตั้งลำใหม่
-      return c.jackknifeSteps * 2 + c.obstacleHits;
+      let cross = 0;
+      try { cross = countObstacleCrossings(pts, strictRings).count; } catch (e) { cross = 0; }
+      let smooth;
+      if (!ctx.geo) {
+        smooth = curveScore(pts, ctx);
+      } else {
+        const c = checkTrainCollisions(pts, ctx.geo, {
+          obstacles: ctx.obstacles, step: 0.5,
+        });
+        // พ่วงพับต้องหยุดตั้งลำใหม่ จึงหนักกว่าการเฉียดเขตเผื่อ
+        smooth = c.jackknifeSteps * 2 + c.obstacleHits;
+      }
+      return { cross, smooth };
     };
     const tries = [true, false].map((arcDetour) => {
       const out = rowsRouteOnce({ ...ctx, arcDetour }, rowPattern);
@@ -218,8 +238,11 @@ function rowsRoute(ctx, rowPattern) {
         : null;
     }).filter(Boolean);
     if (tries.length === 2) {
-      const best = tries[0].tight <= tries[1].tight ? tries[0] : tries[1];
-      return best;
+      const [x, y] = tries;
+      const firstWins = x.tight.cross !== y.tight.cross
+        ? x.tight.cross < y.tight.cross
+        : x.tight.smooth <= y.tight.smooth;
+      return firstWins ? x : y;
     }
     if (tries.length === 1) return tries[0];
   }
@@ -489,6 +512,7 @@ function cellRoute(ctx) {
   const order = orderCells(cells, ctx.savedPolygon[0]);
 
   // ก้อนที่ขยายระยะเผื่อแล้ว ใช้หาทางเชื่อมระหว่างเซลล์ให้อ้อมก้อน
+  const rawObs = [];          // รูปก้อนจริง ยังไม่ขยาย — ตัวซ่อมจะขยายเอง
   const safeObs = [];
   (ctx.obstacles || []).forEach((obs) => {
     const pts = obs && obs.points ? obs.points : obs;
@@ -496,10 +520,39 @@ function cellRoute(ctx) {
     try {
       const ring = pts.map((q) => [q[1], q[0]]);
       ring.push(ring[0]);
-      const b = turf.buffer(turf.polygon([ring]), ctx.clearance, { units: 'meters' });
+      const raw = turf.polygon([ring]);
+      rawObs.push(raw);
+      const b = turf.buffer(raw, ctx.clearance, { units: 'meters' });
       if (b) safeObs.push(b);
     } catch (e) { /* ข้ามก้อนที่คำนวณไม่ได้ */ }
   });
+
+  /**
+   * กรอบที่เจาะรูสิ่งกีดขวางไว้แล้ว — ใช้คุมทางเชื่อมระหว่างเซลล์
+   *
+   * ทางเชื่อมต้องทำสองอย่างพร้อมกัน: อ้อมก้อน และอยู่ในแปลงที่ผู้ใช้วาด
+   * เดิมคุมแต่ก้อน ทางอ้อมจึงเลาะไปตามขอบวงระยะเผื่อของก้อนที่อยู่ชิดขอบแปลง
+   * แล้วโป่งออกนอกแปลง  วัดกับแปลงจริง (พื้นที่ทดสอบสนาม อบจ) หลุดไป 1.72 ม.
+   * ซึ่งบนพื้นที่จริงคือถนนข้างแปลง
+   */
+  let routingPoly = null;
+  try {
+    const ring = ctx.savedPolygon.map((q) => [q[1], q[0]]);
+    if (ring.length >= 3) {
+      if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) {
+        ring.push(ring[0]);
+      }
+      routingPoly = turf.polygon([ring]);
+      safeObs.forEach((ob) => {
+        try {
+          const diff = turf.difference(turf.featureCollection([routingPoly, ob]));
+          if (diff && (diff.geometry.type === 'Polygon' || diff.geometry.type === 'MultiPolygon')) {
+            routingPoly = diff;
+          }
+        } catch (e) { /* ก้อนนี้เจาะไม่ได้ ข้ามไป */ }
+      });
+    }
+  } catch (e) { routingPoly = null; }
 
   const dist = (a, b) => {
     const f = makeLocalFrame(a);
@@ -558,10 +611,25 @@ function cellRoute(ctx) {
     if (out.length) {
       const here = out[out.length - 1];
       if (dist(here, seg[seg.length - 1]) < dist(here, seg[0])) seg = seg.slice().reverse();
-      // ทางเชื่อมต้องอ้อมก้อน ไม่ใช่ลากตรงข้ามไป
+      /**
+       * ทางเชื่อมต้องอ้อมก้อน และอยู่ในแปลง
+       *
+       * เดิมเรียก routeAroundObstacles(here, seg[0], safeObs) ตรง ๆ ซึ่งผิดสองชั้น
+       *
+       *   1. ลำดับพิกัดสลับ — ตัวนั้นรับ [lng,lat] แบบ GeoJSON แต่เส้นทางในนี้
+       *      เป็น [lat,lng]  ผลคือเส้นที่เอาไปเทียบอยู่คนละซีกโลกกับก้อน
+       *      มันจึง "ไม่เห็นก้อนเลย" แล้วคืนเส้นตรงกลับมาทุกครั้ง
+       *      (วัดกับแปลงจริง: ส่งสลับได้ 2 จุด · ส่งถูกลำดับได้ 40 จุด)
+       *      ทางเชื่อมระหว่างเซลล์จึงลากทะลุก้อนมาตลอด
+       *
+       *   2. ไม่มีใครคุมขอบเขต ทางอ้อมจึงโป่งออกนอกแปลงได้
+       *
+       * repairObstacleCrossings รับ [lat,lng] ตรงกับที่ใช้ในไฟล์นี้ ขยายระยะเผื่อ
+       * ให้เอง และรับกรอบไว้คุมด้วย จึงแก้ทั้งสองข้อในที่เดียว
+       */
       let link;
       try {
-        link = routeAroundObstacles(here, seg[0], safeObs);
+        link = repairObstacleCrossings([here, seg[0]], rawObs, ctx.clearance, routingPoly);
       } catch (e) { link = [here, seg[0]]; }
       (link || []).slice(1, -1).forEach((q) => out.push(q));
     }
@@ -615,8 +683,14 @@ function cellRoute(ctx) {
       + '— แปลงแบบนี้ "แถวขนาน + หัวแปลง" มักได้มุมน้อยกว่า ลองเทียบดู');
   }
 
-  // ทางเชื่อมระหว่างเซลล์อาจเฉียดก้อน ตรวจซ้ำอีกชั้นเหมือนแบบอื่น
-  const fixed = repairObstacleCrossings(rounded, safeObs, ctx.clearance);
+  /**
+   * ตรวจซ้ำอีกชั้นเหมือนแบบอื่น
+   *
+   * ส่งรูปก้อนจริง (ไม่ใช่ safeObs ที่ขยายแล้ว) เพราะตัวซ่อมขยายให้เองอีกชั้น
+   * ส่งของที่ขยายแล้วเข้าไปจะกลายเป็นเผื่อสองเท่า ทางอ้อมกว้างเกินจำเป็น
+   * จนไปโป่งออกนอกแปลง  และส่งกรอบไปด้วยเพื่อให้ทางอ้อมอยู่ในแปลงเสมอ
+   */
+  const fixed = repairObstacleCrossings(rounded, rawObs, ctx.clearance, routingPoly);
   return { waypoints: fixed, warnings, cellCount: cells.length };
 }
 
@@ -1693,6 +1767,8 @@ export const ROUTE_PATTERNS = [
     blurb: 'เริ่มไถผ่ากลางแปลง สุดแถวเลี้ยวไปทางเดียวกันเป็นวงกว้าง แล้วขยายออกทีละแถว',
     good: 'พื้นที่โล่ง ไม่มีสิ่งกีดขวาง — เลี้ยวทางเดียวตลอด วงกว้างขึ้นทุกรอบ',
     build: plowRoute,
+    // วางแถวโดยไม่ดูสิ่งกีดขวางเลย (ส่ง obstacles: [] เข้าตัวกวาด)
+    openFieldOnly: true,
     // จัดการหัวแถวเองแล้ว ห้ามให้ตัวปัดมุมร่วมมาแตะซ้ำ
     selfRounded: true,
   },
@@ -1703,6 +1779,8 @@ export const ROUTE_PATTERNS = [
     blurb: 'เริ่มจากขอบนอกสุด วิ่งวนซ้ายรอบแปลง แล้วบีบวงแคบเข้าหากลางแปลงเรื่อย ๆ',
     good: 'พื้นที่โล่ง ไม่มีสิ่งกีดขวาง — เลี้ยวซ้ายทางเดียวตลอด ไม่มีการกลับตัวเลย',
     build: plowSpiralRoute,
+    // วางแถวโดยไม่ดูสิ่งกีดขวางเลย (ส่ง obstacles: [] เข้าตัวกวาด)
+    openFieldOnly: true,
     // ตัดโค้งมุมแปลงและปัดมุมมาเองแล้ว ห้ามให้ตัวปัดมุมร่วมมาแตะซ้ำ
     selfRounded: true,
   },
@@ -1713,6 +1791,8 @@ export const ROUTE_PATTERNS = [
     blurb: 'จับคู่แถวฝั่งซ้ายกับแถวฝั่งขวา วิ่งสลับกันไปมา วงซ้อนเหลื่อมกันเหมือนขดสปริง',
     good: 'แถวถี่กว่ารัศมีวงเลี้ยวมาก ๆ — ระยะข้างตอนกลับตัวกว้างเท่าครึ่งแปลง',
     build: springRoute,
+    // วางแถวโดยไม่ดูสิ่งกีดขวางเลย (ส่ง obstacles: [] เข้าตัวกวาด)
+    openFieldOnly: true,
     // จัดการหัวแถวเองแล้ว ห้ามให้ตัวปัดมุมร่วมมาแตะซ้ำ
     selfRounded: true,
   },
@@ -1803,7 +1883,22 @@ export function buildRoute(id, ctx) {
      * (วัดแล้ว: ปุ่มคำนวณได้ 94 จุด แต่ผ่านสองรอบได้ 154 จุด — คนละเส้นทาง)
      */
     const shaped = pattern.selfRounded ? r : { ...r, waypoints: fitTrainRadius(r.waypoints, ctx) };
-    return pattern.keepExact ? shaped : withPivotRepair(shaped, ctx);
+    const out = pattern.keepExact ? shaped : withPivotRepair(shaped, ctx);
+    /**
+     * แบบที่วางแถวโดยไม่ดูก้อน ต้องบอกให้รู้เมื่อแปลงนี้มีก้อนจริง
+     *
+     * คำว่า "เหมาะกับพื้นที่โล่ง" ในคำอธิบายของการ์ดเป็นข้อความทั่วไป
+     * ไม่ได้ผูกกับแปลงที่ผู้ใช้วาดอยู่จริง  คนที่แปลงมีก้อนจึงอ่านผ่านได้ง่าย
+     * วัดกับแปลงจริง 8 แปลง: แบบรถไถตัดผ่านก้อนรวม 878 ช่วง · ไถวนซ้าย 427 ช่วง
+     */
+    if (pattern.openFieldOnly && (ctx.obstacles || []).length > 0) {
+      out.warnings = [
+        `แบบนี้วางแถวโดยไม่หลบสิ่งกีดขวาง แต่แปลงนี้มีก้อนอยู่ ${(ctx.obstacles || []).length} ก้อน `
+        + '— เส้นทางจะลากผ่านก้อนตรง ๆ  ใช้แบบที่หลบก้อนได้แทน (แถวขนาน · ก้นหอย · ตีวงกว้าง · แบ่งเซลล์)',
+        ...(out.warnings || []),
+      ];
+    }
+    return out;
   } catch (e) {
     return { waypoints: [], warnings: [`สร้างไม่สำเร็จ: ${e.message}`] };
   }

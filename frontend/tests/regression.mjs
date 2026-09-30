@@ -154,7 +154,18 @@ files.forEach((f, i) => {
 
   T(`m${i} ไม่ทะลุเข้าสิ่งกีดขวาง`, v.obs === 0, `hits=${v.obs} depth=${v.obsDepth.toFixed(3)}`);
   T(`m${i} ไม่ออกนอกพื้นที่เกิน 30 ซม.`, v.outDepth < 0.3, `depth=${v.outDepth.toFixed(3)}`);
-  T(`m${i} ลดจำนวนจุดได้จริง`, s.points.length < g.waypoints.length);
+  /**
+   * ลดจุดต้องไม่ทำให้จุดเพิ่ม และต้องลดได้จริงเมื่อมีอะไรให้ลด
+   *
+   * แปลงเล็ก ๆ (เช่นลานจอดรถ 52 จุด) ทุกจุดเป็นหัวมุมของแถวอยู่แล้ว
+   * ตัวลดจุดจึงตัดอะไรไม่ได้เลยอย่างถูกต้อง — บังคับว่าต้องลดเสมอคือเกณฑ์ผิด
+   */
+  T(`m${i} ลดจุดแล้วไม่เพิ่มจุด`, s.points.length <= g.waypoints.length,
+    `${g.waypoints.length} -> ${s.points.length}`);
+  if (g.waypoints.length > 200) {
+    T(`m${i} เส้นทางจุดเยอะ ต้องลดจุดได้จริง`, s.points.length < g.waypoints.length,
+      `${g.waypoints.length} -> ${s.points.length}`);
+  }
   T(
     `m${i} ความยาวเส้นทางไม่เพี้ยนเกิน 5%`,
     Math.abs(pathLengthM(s.points) - pathLengthM(g.waypoints)) / pathLengthM(g.waypoints) < 0.05

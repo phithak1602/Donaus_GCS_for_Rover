@@ -4,6 +4,7 @@
 import React from 'react';
 import { Activity, Play, Pause, Square, Trash2 } from 'lucide-react';
 
+import InfoTip from '../common/InfoTip';
 import { estimateMissionTime, formatApprox, formatDuration } from '../../lib/missionTime';
 import CollapsibleSection from '../common/CollapsibleSection';
 
@@ -40,7 +41,16 @@ export function MissionInfoSection({
           </div>
         )}
         <div className="mission-row" style={{ alignItems: 'flex-start', padding: '8px 0' }}>
-          <span className="lbl">จุดบนแผนที่</span>
+          {/*
+            วิธีแก้หมุดด้วยมือ เดิมเป็นหมายเหตุค้างอยู่ท้ายแผง ย้ายมาอยู่หลังปุ่ม !
+            ตรงหัวข้อที่มันพูดถึง ส่วนตัวเลขกับคำเตือนยังเห็นบนหน้าเหมือนเดิม
+          */}
+          <span className="lbl">
+            จุดบนแผนที่
+            <InfoTip label="จุดบนแผนที่">
+              ลากหมุดบนแผนที่เพื่อแก้ หรือคลิกขวาเพื่อลบ
+            </InfoTip>
+          </span>
           <span className="val" style={{ textAlign: 'right' }}>
             {waypointCount} จุด
             {waypointCount > 150 && (
@@ -100,10 +110,6 @@ export function MissionInfoSection({
             </span>
           </div>
         </div>
-
-        <p style={{ fontSize: '0.7rem', color: 'var(--accent-yellow)', margin: '12px 0 0', textAlign: 'center' }}>
-          * ลากหมุดบนแผนที่เพื่อแก้ หรือคลิกขวาเพื่อลบ
-        </p>
 
         {hasDownloaded && (
           <button

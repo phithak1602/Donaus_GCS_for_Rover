@@ -214,7 +214,10 @@ class FakeRover(threading.Thread):
                 self.mav.mav.mission_item_int_send(
                     255, 190, seq, it.get("frame", 3), it.get("command", 16),
                     0, 1, 0.0, 0.0, 0.0, 0.0,
-                    int(it["lat"] * 1e7), int(it["lng"] * 1e7), float(it.get("alt", 0.0)),
+                    # ปัดแบบเดียวกับที่เราส่งขึ้นไป (round ไม่ใช่ตัดทิ้ง)
+                    # บอร์ดจริงคืน int32 ตัวเดิมที่รับไป การตัดทิ้งจะสร้าง
+                    # ความคลาดเทียมสูงสุด 1.1 ซม. ซึ่งไม่มีทางเกิดกับบอร์ดจริง
+                    round(it["lat"] * 1e7), round(it["lng"] * 1e7), float(it.get("alt", 0.0)),
                 )
 
         elif t == "PARAM_REQUEST_READ":

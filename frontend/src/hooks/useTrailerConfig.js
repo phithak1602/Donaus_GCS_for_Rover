@@ -119,7 +119,7 @@ export function useTrailerSize() {
   };
 }
 
-export function useTrailerConfig(points, obstacles, boundary, size = null) {
+export function useTrailerConfig(points, obstacles, boundary, size = null, nav = null) {
   const own = useTrailerSize();
   const {
     config, setConfig, reset, geo, clearance, autoClearance, usingManual, setClearance,
@@ -142,12 +142,22 @@ export function useTrailerConfig(points, obstacles, boundary, size = null) {
         boundary: boundary && boundary.length >= 3 ? boundary : null,
         step: 0.4,
         maxReports: 8,
+        /**
+         * ตรวจจากการวิ่งจริงแบบบอร์ด ไม่ใช่กรณีเลวร้ายสุด
+         *
+         * ตัวเดิม (worst) หมุนอยู่กับที่ทุก waypoint รวมจุดที่บอร์ดวิ่งผ่านเฉย ๆ
+         * มุมพับเลยพุ่งขึ้นทุกจุดแล้วถูกนับว่าพับ ทั้งที่ของจริงไม่เกิด
+         * ผลคือจุดแดงเต็มแผนที่ในที่ที่ไม่มีปัญหา
+         * (วัดกับแปลงจริง แบบแถวขนาน: พับ 192 -> 22 ก้าว · อีกแปลง 40 -> 2)
+         */
+        drive: 'board',
+        nav: nav || undefined,
       });
     } catch (e) {
       console.error('checkTrainCollisions failed', e);
       return null;
     }
-  }, [enabled, points, geo, obstacles, boundary]);
+  }, [enabled, points, geo, obstacles, boundary, nav]);
 
   return {
     config, setConfig, reset, geo, check, enabled, setEnabled,

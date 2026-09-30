@@ -1352,3 +1352,196 @@ select.donaus-input option { background-color: #1a232f; color: white; }
   padding: 0 8px;
 }
 .draw-hud-btn.is-cancel:hover { background: rgba(255, 51, 51, 0.28); }
+
+/* ==========================================
+   ปุ่มซูมแบบละเอียด
+   ==========================================
+   อยู่ขวาของปุ่ม "ไปยังตำแหน่งรถ" มุมล่างซ้าย และเก็บได้
+
+   ทำไมเป็นกล่องเล็กที่เก็บได้
+   -------------------------
+   ส่วนใหญ่หมุนลูกกลิ้งก็พอ (ละเอียดขึ้น 3 เท่าแล้ว) กล่องนี้มีไว้ตอนต้องการ
+   ระดับเป๊ะ ๆ เท่านั้น กางค้างไว้ตลอดมีแต่บังแผนที่ จึงเก็บเป็นเม็ดเล็ก ๆ
+   ที่บอกระดับซูมปัจจุบันไว้ก่อน แล้วกดกางเมื่อจะใช้ */
+.zoom-pill,
+.zoom-ctrl {
+  position: absolute;
+  bottom: 24px;
+  /* 24px (ระยะขอบ) + 48px (ปุ่มตำแหน่งรถ) + 10px (ช่องไฟ) */
+  left: 82px;
+  z-index: 1000;
+}
+.zoom-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  background: rgba(18, 20, 24, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  backdrop-filter: blur(3px);
+}
+.zoom-pill:hover { color: var(--text-primary); background: rgba(18, 20, 24, 0.85); }
+.zoom-ctrl {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(18, 20, 24, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  user-select: none;
+}
+.zoom-ctrl-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.66rem;
+}
+.zoom-ctrl-level { font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.zoom-ctrl-across { color: var(--text-secondary); flex: 1; }
+.zoom-ctrl-close {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.zoom-ctrl-close:hover { background: rgba(255, 255, 255, 0.12); color: var(--text-primary); }
+.zoom-ctrl-row { display: flex; align-items: center; gap: 5px; }
+.zoom-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.zoom-ctrl-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.zoom-ctrl-btn:disabled { opacity: 0.35; cursor: default; }
+.zoom-ctrl-slider { width: 104px; accent-color: var(--accent-green); }
+.zoom-ctrl-steps { display: flex; align-items: center; gap: 3px; }
+.zoom-ctrl-label { font-size: 0.6rem; color: var(--text-secondary); margin-right: 2px; }
+.zoom-ctrl-step {
+  flex: 1;
+  padding: 2px 0;
+  font-size: 0.6rem;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.zoom-ctrl-step.is-on {
+  background: var(--accent-green);
+  border-color: var(--accent-green);
+  color: #06210f;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .zoom-pill,
+  .zoom-ctrl { bottom: 20px; left: 78px; }
+  .zoom-ctrl { padding: 6px 8px; }
+  .zoom-ctrl-slider { width: 88px; }
+}
+
+/* ==========================================
+   ปุ่ม ! คำอธิบาย
+   ==========================================
+   เล็กพอที่จะไม่แย่งสายตาจากตัวควบคุมจริง แต่ยังกดโดนง่ายบนแท็บเล็ต */
+/*
+   วงกลมชั้นเดียว มีตัว ! อยู่ข้างใน
+   เคยใช้ไอคอนสำเร็จรูปของ lucide ซึ่งตัวมันเองเป็นวงกลมมี i อยู่ข้างใน
+   พอใส่กรอบวงกลมทับอีกชั้นจึงเห็นเป็นวงซ้อนกันสองวง
+   ตอนนี้ข้างในเป็นตัวอักษรล้วน กรอบจึงเป็นวงเดียว
+*/
+.infotip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /*
+     ขนาดผูกกับตัวอักษรที่อยู่ข้าง ๆ (em) ไม่ใช่ค่าคงที่เป็นพิกเซล
+     เดิมตรึงไว้ 16px แล้วดันลงต่ำกว่าเส้นฐาน 3px  พอไปอยู่ข้างข้อความ
+     ขนาด 0.66-0.75rem วงจึงใหญ่เกินตัวอักษรและห้อยต่ำจนดูไม่สมส่วน
+     ใช้ em แล้ววงจะโตตามข้อความของแผงนั้น ๆ เองทุกที่
+  */
+  width: 1.3em;
+  height: 1.3em;
+  padding: 0;
+  margin-left: 0.35em;
+  /* กึ่งกลางวงตรงกับกึ่งกลางตัวอักษร ไม่ใช่ห้อยใต้เส้นฐาน */
+  vertical-align: middle;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  /* ตัว ! ต้องหนาและพอดีวง ไม่ชนขอบ */
+  font-family: inherit;
+  font-size: 0.85em;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+/* คำสุดท้ายกับปุ่ม ! ต้องอยู่บรรทัดเดียวกัน ไม่ปล่อยให้ปุ่มไปห้อยลำพัง */
+.infotip-keep { white-space: nowrap; }
+
+.infotip-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: var(--text-primary);
+}
+/* เปิดอยู่ = ถมวงด้วยสีฟ้า เห็นชัดว่ากล่องไหนกำลังเปิด */
+.infotip-btn.is-on {
+  background: var(--accent-blue, #38adff);
+  border-color: var(--accent-blue, #38adff);
+  color: #04121d;
+}
+
+/* กล่องคำอธิบาย — ลอยบนสุด ไม่โดนแผงข้างตัดขอบ */
+.infotip-pop {
+  position: fixed;
+  z-index: 10000;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(16, 20, 26, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  font-size: 0.68rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  /* คำอธิบายยาวมากก็ไม่กินจอทั้งจอ — เลื่อนอ่านในกล่องได้ */
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+}
+.infotip-pop-title {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+.infotip-pop-body b { color: var(--text-primary); }
+
+/* โหมดกางคำอธิบายทั้งหมด — หน้าตาเหมือนข้อความอธิบายเดิมก่อนมีปุ่ม ! */
+.infotip-always {
+  font-size: 0.66rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+.infotip-always b { color: var(--text-primary); }

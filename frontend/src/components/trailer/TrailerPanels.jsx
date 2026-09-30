@@ -8,6 +8,8 @@
 //   3. จำลองการวิ่ง    — ดูรถลากพ่วงวิ่งบนแผนที่ พร้อมมุมพับสด ๆ
 
 import React, { useState } from 'react';
+
+import InfoTip from '../common/InfoTip';
 import {
   AlertTriangle, CheckCircle, ChevronDown, ChevronRight, Pause, Play,
   RotateCcw, ShieldAlert, Truck,
@@ -76,11 +78,12 @@ export function TrailerSizeSection({ trailer, sweepSpacing, onUseWidthAsSpacing 
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
         <span>
           เปิดโหมดพ่วงท้าย
-          <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)' }}>
+          {/* คำอธิบายว่าสวิตช์นี้ทำอะไรย้ายเข้าปุ่ม ! — อ่านรอบเดียวก็รู้ ไม่ต้องกางค้างไว้ทุกวัน */}
+          <InfoTip label="เปิดโหมดพ่วงท้าย">
             แสดงขบวนบนแผนที่ + จำลองการวิ่งเพื่อดูว่าพ่วงตามได้ไหม
-            <br />ขนาดที่ตั้งตรงนี้ใช้กับการจำลองอย่างเดียว
+            <br /><br />ขนาดที่ตั้งตรงนี้ใช้กับการจำลองอย่างเดียว
             ไม่ได้เปลี่ยนวิธีคำนวณเส้นทาง
-          </div>
+          </InfoTip>
         </span>
       </label>
 
@@ -191,11 +194,19 @@ export function TrailerCheckSection({ check, geo, pointCount }) {
         color={check.maxHitchDeg >= geo.jackknifeDeg ? 'var(--accent-red)' : undefined}
       />
 
+      {/*
+        คำอธิบายว่าพ่วงพับเพราะอะไรและแก้ยังไง ย้ายเข้าปุ่ม ! — เป็นความรู้ที่อ่านรอบเดียวก็พอ
+        เหลือไว้บนหน้าแค่บรรทัดที่บอกว่าจุดที่มีปัญหาอยู่ตรงไหน เพราะต้องใช้ทุกครั้งที่ตรวจ
+        ส่วนตัวเลขจำนวนช่วงที่มีปัญหาข้างบนไม่ย้าย — เป็นผลตรวจของเส้นทางเส้นนี้
+      */}
       {bad > 0 && (
         <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: 8, lineHeight: 1.5 }}>
-          จุดที่พ่วงพับคือมุมที่หักชันเกินไป — ส่วนใหญ่คือการกลับหัวแถว
-          ลองเพิ่ม <b>ระยะห่างเส้น</b> หรือใช้เครื่องมือ <b>เส้นตรง</b> วาดทางกลับรถเอง
-          แล้วกดคำนวณใหม่ · จุดที่มีปัญหาแสดงเป็นวงแดงบนแผนที่
+          จุดที่มีปัญหาแสดงเป็นวงแดงบนแผนที่
+          <InfoTip label="พ่วงพับแล้วแก้ยังไง">
+            จุดที่พ่วงพับคือมุมที่หักชันเกินไป — ส่วนใหญ่คือการกลับหัวแถว
+            <br /><br />ลองเพิ่ม <b>ระยะห่างเส้น</b> หรือใช้เครื่องมือ <b>เส้นตรง</b> วาดทางกลับรถเอง
+            แล้วกดคำนวณใหม่
+          </InfoTip>
         </div>
       )}
     </CollapsibleSection>
@@ -332,6 +343,10 @@ export function TrailerSimSection({ sim, jackknifeDeg, trailerW, obstacleClearan
         onChange={(e) => sim.setSpeed(Number(e.target.value))}
         style={{ width: '100%' }}
       />
+      {/*
+        กล่องนี้ไม่ย้ายเข้าปุ่ม ! — เป็นคำเตือนพร้อมระยะที่ล้อทับจริงกับค่าที่ตั้งไว้ตอนนี้
+        ถ้าซ่อนไว้หลังปุ่มก็เท่ากับไม่มี เพราะคนไม่รู้ว่ามีอะไรให้กดดู
+      */}
       {sim.wheelHitM > 0 && (
         <div style={{
           display: 'flex', gap: 6, marginTop: 10, padding: 8, borderRadius: 8,
@@ -361,19 +376,26 @@ export function TrailerSimSection({ sim, jackknifeDeg, trailerW, obstacleClearan
         </div>
       )}
 
+      {/*
+        คำอธิบายสีบนแผนที่กับค่าที่ตัวจำลองใช้ ย้ายเข้าปุ่ม ! ทั้งก้อน
+        เพราะเป็นคำอธิบายว่าสิ่งที่เห็นคืออะไร จำได้แล้วก็ไม่ต้องอ่านซ้ำ
+        ตัวเลขสด ๆ ตอนเล่นจำลอง (มุมพับตอนนี้ · ระยะที่ล้อทับก้อน) ยังอยู่ข้างบนตามเดิม
+      */}
       <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginTop: 10, lineHeight: 1.7 }}>
-        <div><Dash color="#ff8a00" solid /> แนวกลางเพลาพ่วง</div>
-        <div><Dash color="#7cf5ff" /> ร่องรอยล้อพ่วงซ้าย-ขวา — ระยะห่างสองเส้นคือที่ที่พ่วงกินจริง</div>
-        <div><Dot color="#ff3333" /> จุดที่ล้อทับสิ่งกีดขวาง</div>
-        <div><Dot color="#ffc400" /> วงเหลือง = รถหยุดหมุนอยู่กับที่ · วงแดง = หมุนแล้วพ่วงพับชนตัวรถ</div>
-        <div style={{ marginTop: 4 }}>
-          รถวิ่งตามจุดที่ส่งขึ้นบอร์ดจริง ด้วยค่าจากบอร์ด: ถึงจุดที่ระยะ {sim.nav.wpRadius} ม. ·
-          {' '}หักเกิน {sim.nav.pivotAngleDeg}° หยุดหมุน {sim.nav.pivotRateDeg}°/วิ ·
-          {' '}ความเร็ว {sim.nav.speed} ม./วิ
-        </div>
-        <div style={{ marginTop: 4 }}>
-          ลากแถบเลื่อนไปที่หัวแถวจะเห็นว่าล้อด้านในตัดเข้าโค้งลึกแค่ไหน
-        </div>
+        <InfoTip label="สีบนแผนที่กับค่าที่ตัวจำลองใช้">
+          <div><Dash color="#ff8a00" solid /> แนวกลางเพลาพ่วง</div>
+          <div><Dash color="#7cf5ff" /> ร่องรอยล้อพ่วงซ้าย-ขวา — ระยะห่างสองเส้นคือที่ที่พ่วงกินจริง</div>
+          <div><Dot color="#ff3333" /> จุดที่ล้อทับสิ่งกีดขวาง</div>
+          <div><Dot color="#ffc400" /> วงเหลือง = รถหยุดหมุนอยู่กับที่ · วงแดง = หมุนแล้วพ่วงพับชนตัวรถ</div>
+          <div style={{ marginTop: 4 }}>
+            รถวิ่งตามจุดที่ส่งขึ้นบอร์ดจริง ด้วยค่าจากบอร์ด: ถึงจุดที่ระยะ {sim.nav.wpRadius} ม. ·
+            {' '}หักเกิน {sim.nav.pivotAngleDeg}° หยุดหมุน {sim.nav.pivotRateDeg}°/วิ ·
+            {' '}ความเร็ว {sim.nav.speed} ม./วิ
+          </div>
+          <div style={{ marginTop: 4 }}>
+            ลากแถบเลื่อนไปที่หัวแถวจะเห็นว่าล้อด้านในตัดเข้าโค้งลึกแค่ไหน
+          </div>
+        </InfoTip>
       </div>
     </CollapsibleSection>
   );

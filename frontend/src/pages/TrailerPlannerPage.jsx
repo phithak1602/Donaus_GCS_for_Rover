@@ -25,6 +25,7 @@ import { CircleMarker, Marker, Polygon, Polyline, Tooltip } from 'react-leaflet'
 import { Route } from 'lucide-react';
 
 import { applyOffset } from '../lib/geo';
+import { simParamsFromBoard } from '../lib/roverSim';
 import { getSimRoverIcon } from '../components/map/icons';
 import { getTrailerIcon } from '../components/trailer/trailerIcons';
 import {
@@ -44,7 +45,11 @@ export function TrailerPlannerPage({
   // เส้นทางที่จะส่งให้รถจริง (หลังลดจุดแล้ว) คือตัวที่ต้องตรวจและจำลอง
   const points = plan.uploadPlan?.points || [];
 
-  const trailer = useTrailerConfig(points, plan.obstacles, plan.savedPolygon, trailerSize);
+  // ค่านำทางของบอร์ดจริง — ตัวตรวจและตัวจำลองต้องใช้ชุดเดียวกัน
+  const boardNav = useMemo(() => simParamsFromBoard(board?.params), [board?.params]);
+  const trailer = useTrailerConfig(
+    points, plan.obstacles, plan.savedPolygon, trailerSize, boardNav
+  );
   // วิ่งตามจุดด้วยค่านำทางของบอร์ดที่ต่ออยู่ (WP_RADIUS · WP_PIVOT_ANGLE · อัตราเลี้ยว)
   const sim = useTrailerSimulation(
     trailer.enabled ? points : null, trailer.geo, plan.obstacles, board?.params || null
@@ -93,14 +98,31 @@ export function TrailerPlannerPage({
     if (!trailer.enabled) return null;
     return (
       <>
-        {/* จุดที่ตรวจพบว่าขบวนมีปัญหา */}
+        {/*
+          จุดที่ตรวจพบว่าขบวนมีปัญหา "ตอนวิ่งจริง"
+          -----------------------------------
+          เดิมตรวจด้วยแบบจำลองกรณีเลวร้ายสุดที่หมุนอยู่กับที่ทุก waypoint
+          จุดแดงจึงขึ้นเต็มไปหมดในที่ที่รถวิ่งผ่านได้สบาย ๆ
+          ตอนนี้ตรวจจากการวิ่งแบบบอร์ดจริง และแยกสีตามเรื่อง
+            แดง  = ขบวนชนสิ่งกีดขวาง หรือพ่วงพับจนชนตัวรถ
+            ส้ม  = ขบวนล้ำออกนอกขอบเขตที่วาดไว้ (ยังวิ่งได้ แต่ไม่ควร)
+        */}
         {hits.slice(0, 300).map((pt, i) => (
           <CircleMarker
             key={`t-hit-${i}`}
-            center={applyOffset(pt, offset)}
+            center={applyOffset(pt.latlng || pt, offset)}
             radius={5}
-            pathOptions={{ color: '#ff3333', fillColor: '#ff3333', fillOpacity: 0.6, weight: 1 }}
-          />
+            pathOptions={{
+              color: pt.kind === 'boundary' ? '#ff8a00' : '#ff3333',
+              fillColor: pt.kind === 'boundary' ? '#ff8a00' : '#ff3333',
+              fillOpacity: 0.6,
+              weight: 1,
+            }}
+          >
+            {pt.detail && (
+              <Tooltip direction="top" offset={[0, -4]}>{pt.detail}</Tooltip>
+            )}
+          </CircleMarker>
         ))}
 
         {/* จุดที่รถจะหยุดหมุนอยู่กับที่ — เห็นได้ทันทีโดยไม่ต้องกดเล่น

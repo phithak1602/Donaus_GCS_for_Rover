@@ -5,6 +5,8 @@
 // เพราะเป็นต้นเหตุที่ทำให้เกิด waypoint ถี่ 0.1-1.4 เมตร แล้วรถวิ่งเลื้อย
 // ความละเอียดของหมุดที่จะส่งให้รถ ตั้งได้ที่ส่วน "โหมด Mission Planner" แทน
 import React from 'react';
+
+import InfoTip from '../common/InfoTip';
 import { Settings, Trash2, Map as MapIcon } from 'lucide-react';
 import CollapsibleSection from '../common/CollapsibleSection';
 
@@ -101,12 +103,12 @@ export function PathSettingsSection({
             />
             <span>
               ปัดหัวมุมไม่ให้รถหยุดหมุนอยู่กับที่
-              <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginTop: 3 }}>
+              <InfoTip label="ปัดหัวมุม">
                 ที่ปลายแถวมีมุมฉากสองมุมติดกัน บอร์ดจึงสั่ง<b>หยุดหมุนสองครั้ง</b>
                 {' '}หน้างานเห็นเป็นรถกลับทาง 180° อยู่กับที่
                 <br />ตัวเลือกนี้ปัดหัวมุมให้มน <b>แนวแถวกับลำดับการเดินเหมือนเดิมทุกอย่าง</b>
                 {' '}ส่วนโค้งกินเข้าด้านในเท่านั้น ไม่ล้ำออกนอกขอบเขต
-              </div>
+              </InfoTip>
             </span>
           </label>
           {smoothPivots && (
@@ -131,6 +133,13 @@ export function PathSettingsSection({
                 <div style={{ flex: 1 }}>
                   <span className="form-label" style={{ fontSize: '0.68rem' }}>
                     รัศมีต่ำสุดที่ยอมปัด (ม.)
+                    <InfoTip label="รัศมีต่ำสุดที่ยอมปัด">
+                      หัวมุมที่แคบเกินจะถูกปัดด้วยรัศมีที่เล็กลงเท่าที่ที่ว่างมีให้
+                      {' '}แต่ไม่ต่ำกว่าค่านี้ ต่ำกว่านั้นข้ามมุมนั้นไปเลย
+                      {trainHalfWidthM > 0
+                        ? ' — มีพ่วงอย่าตั้งต่ำกว่ารัศมีที่พ่วงเลี้ยวไหว ไม่งั้นพ่วงพับ'
+                        : ' — ตั้งต่ำลงจะปัดได้หลายมุมขึ้น'}
+                    </InfoTip>
                   </span>
                   <input
                     type="number" min="0.1" step="0.1" className="donaus-input"
@@ -138,13 +147,6 @@ export function PathSettingsSection({
                     onChange={(e) => setCornerMinRadius(e.target.value)}
                   />
                 </div>
-              </div>
-              <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginTop: 4 }}>
-                หัวมุมที่แคบเกินจะถูกปัดด้วยรัศมีที่เล็กลงเท่าที่ที่ว่างมีให้
-                {' '}แต่ไม่ต่ำกว่าค่าขวา ต่ำกว่านั้นข้ามไปเลย
-                {trainHalfWidthM > 0
-                  ? ' — มีพ่วงอย่าตั้งต่ำกว่ารัศมีที่พ่วงเลี้ยวไหว ไม่งั้นพ่วงพับ'
-                  : ' — ตั้งต่ำลงจะปัดได้หลายมุมขึ้น'}
               </div>
               {cornerTurns && (
                 <div style={{ fontSize: '0.66rem', marginTop: 6, lineHeight: 1.6 }}>
@@ -209,6 +211,10 @@ export function PathSettingsSection({
         <div style={{ marginBottom: '16px' }}>
           <span className="form-label" style={{ fontSize: '0.75rem' }}>
             ระยะเผื่อรอบสิ่งกีดขวาง (ม.)
+            <InfoTip label="ระยะเผื่อรอบสิ่งกีดขวาง">
+              เส้นทางคุมได้แค่<b>จุด GPS</b> ไม่ได้คุมตัวถังหรือพ่วง
+              {' '}ระยะเผื่อจึงต้องกว้างกว่าครึ่งหนึ่งของส่วนที่กว้างที่สุดในขบวน
+            </InfoTip>
           </span>
           <input
             type="number"
@@ -218,20 +224,20 @@ export function PathSettingsSection({
             value={obstacleClearance}
             onChange={(e) => setObstacleClearance(e.target.value)}
           />
-          <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginTop: 6 }}>
-            เส้นทางคุมได้แค่<b>จุด GPS</b> ไม่ได้คุมตัวถังหรือพ่วง
-            {' '}ระยะเผื่อจึงต้องกว้างกว่าครึ่งหนึ่งของส่วนที่กว้างที่สุดในขบวน
-            {trainHalfWidthM > 0 && (
-              <>
-                {' '}— ตอนนี้ครึ่งความกว้างคือ <b>{trainHalfWidthM.toFixed(2)} ม.</b>
-                {Number(obstacleClearance) < trainHalfWidthM && (
-                  <span style={{ color: 'var(--accent-yellow)' }}>
-                    {' '}ค่าที่ตั้งไว้น้อยกว่านั้น ล้อจะทับก้อน
-                  </span>
-                )}
-              </>
-            )}
-          </div>
+          {/*
+            ตัวเลขสถานะกับคำเตือนไม่ย้ายเข้าปุ่ม ! — ต้องเห็นตลอด
+            เพราะเป็นค่าที่เปลี่ยนตามขนาดขบวนจริงและบอกว่าค่าที่ตั้งไว้ใช้ไม่ได้
+          */}
+          {trainHalfWidthM > 0 && (
+            <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginTop: 6 }}>
+              ครึ่งความกว้างขบวนตอนนี้ <b>{trainHalfWidthM.toFixed(2)} ม.</b>
+              {Number(obstacleClearance) < trainHalfWidthM && (
+                <span style={{ color: 'var(--accent-yellow)' }}>
+                  {' '}— ค่าที่ตั้งไว้น้อยกว่านั้น ล้อจะทับก้อน
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
 

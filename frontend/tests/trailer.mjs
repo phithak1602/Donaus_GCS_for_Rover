@@ -13,6 +13,7 @@
 //   5. รายงานผลกับแปลงงานจริงในเครื่อง
 
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -598,6 +599,83 @@ console.log('\n--- ล้อทับสิ่งกีดขวาง ---');
   const far = count(box(0, 40, 2));
   ok('ก้อนที่อยู่ไกล ต้องไม่นับว่าโดน', far.wheelHit === 0 && far.axleHit === 0,
     `เพลา ${far.axleHit} · ล้อ ${far.wheelHit}`);
+}
+
+
+// ===========================================================================
+console.log('\n=== 11. จุดเตือนบนแผนที่ต้องเป็นของจริง (drive: board) ===');
+// ===========================================================================
+//
+// อาการที่ผู้ใช้เจอ: "บางจุดไม่ได้มีปัญหาอะไร แต่ขึ้นจุดสีแดง"
+//
+// ที่มา: ตัวตรวจเดิมเดินด้วยแบบจำลองกรณีเลวร้ายสุด ซึ่ง "หมุนอยู่กับที่ทุก waypoint"
+// รวมจุดที่บอร์ดวิ่งผ่านเฉย ๆ  ทุกการหมุนปลอมทำให้มุมพับพุ่งขึ้นชั่วขณะ
+// แล้วถูกนับว่าพ่วงพับ ทั้งที่ของจริงไม่เกิด (วัดกับแปลงจริง: 192 -> 22 ก้าว)
+{
+  const gg = trainGeometry();
+  const F2 = makeLocalFrame([18.8, 98.97]);
+  const at2 = (x, y) => F2.toLatLng([x, y]);
+
+  // ---- เส้นทางที่ขบวนวิ่งได้สบาย: กลับหัวแถวด้วยโค้งรัศมีที่แนะนำ ----
+  const RR = gg.recommendedRadius;
+  const smooth = [at2(0, 0), at2(25, 0)];
+  const steps2 = Math.ceil((Math.PI * RR) / 0.5);
+  for (let i = 1; i <= steps2; i += 1) {
+    const a = -Math.PI / 2 + (Math.PI * i) / steps2;
+    smooth.push(at2(25 + RR * Math.cos(a), RR + RR * Math.sin(a)));
+  }
+  smooth.push(at2(0, 2 * RR));
+
+  const worst = checkTrainCollisions(smooth, gg, { obstacles: [], step: 0.3 });
+  const board = checkTrainCollisions(smooth, gg, { obstacles: [], step: 0.3, drive: 'board' });
+  console.log(`     โค้งที่ขบวนวิ่งไหว: แบบเดิมเตือน ${worst.jackknifeLegs} ช่วง`
+    + ` · วิ่งจริง ${board.jackknifeLegs} ช่วง`
+    + ` (มุมพับ ${f1(worst.maxHitchDeg)}° -> ${f1(board.maxHitchDeg)}°)`);
+  ok('โค้งที่ขบวนวิ่งไหว ต้องไม่มีจุดเตือนเลย',
+    board.jackknifeLegs === 0 && board.hitPoints.length === 0,
+    `${board.jackknifeLegs} ช่วง · ${board.hitPoints.length} จุด`);
+  ok('แบบเดิมเตือนเกินจริงกว่าเสมอ', worst.maxHitchDeg >= board.maxHitchDeg,
+    `${f1(worst.maxHitchDeg)} vs ${f1(board.maxHitchDeg)}`);
+
+  // ---- เส้นทางที่พับจริง: หักฉาก 90° ซึ่งบอร์ดต้องหยุดหมุน ----
+  const sharp = [at2(0, 0), at2(20, 0), at2(20, 20)];
+  const sharpBoard = checkTrainCollisions(sharp, gg, { obstacles: [], step: 0.3, drive: 'board' });
+  ok('มุมฉากที่พ่วงพับจริง ต้องยังเตือน (ไม่ใช่เงียบไปเลย)',
+    sharpBoard.jackknifeLegs > 0 && sharpBoard.hitPoints.length > 0,
+    `${sharpBoard.jackknifeLegs} ช่วง · ${sharpBoard.hitPoints.length} จุด`);
+  ok('จุดเตือนบอกได้ว่าเป็นเรื่องอะไร',
+    sharpBoard.hitPoints.every((h) => h.kind && h.latlng && h.detail));
+
+  // ---- จุดเตือนต้องเป็นหนึ่งจุดต่อหนึ่งช่วง ไม่ใช่จุดละก้าว ----
+  const spread = sharpBoard.hitPoints.filter((h) => h.kind === 'jackknife');
+  let tooClose = 0;
+  for (let i = 1; i < spread.length; i += 1) {
+    if (distanceM(spread[i - 1].latlng, spread[i].latlng) < 2.5) tooClose += 1;
+  }
+  console.log(`     มุมฉาก 90°: จุดเตือนพ่วงพับ ${spread.length} จุด · ซ้อนกันเอง ${tooClose} จุด`);
+  ok('ไม่มีจุดเตือนซ้อนกันเป็นพรืด', tooClose === 0, `${tooClose} จุด`);
+
+  // ---- ชนสิ่งกีดขวางจริง ต้องยังจับได้ ----
+  const blocked = [at2(0, 0), at2(30, 0)];
+  const rock = [at2(15, -1), at2(17, -1), at2(17, 1), at2(15, 1)];
+  const hitRes = checkTrainCollisions(blocked, gg, { obstacles: [rock], step: 0.3, drive: 'board' });
+  ok('ก้อนขวางกลางเส้นทาง ต้องยังจับได้', hitRes.obstacleLegs > 0, `${hitRes.obstacleLegs} ช่วง`);
+  const farRock = [at2(15, 30), at2(17, 30), at2(17, 32), at2(15, 32)];
+  ok('ก้อนที่อยู่ไกล ต้องไม่เตือน',
+    checkTrainCollisions(blocked, gg, { obstacles: [farRock], step: 0.3, drive: 'board' }).obstacleLegs === 0);
+}
+
+// ===========================================================================
+console.log('\n=== 12. ต่อสายเข้าหน้าโหมดพ่วง ===');
+// ===========================================================================
+{
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '');
+  const cfgSrc = strip(readFileSync(path.resolve(HERE, '../src/hooks/useTrailerConfig.js'), 'utf8'));
+  ok('ตัวตรวจของหน้าโหมดพ่วงใช้การวิ่งจริง', /drive: 'board'/.test(cfgSrc));
+  ok('ส่งค่านำทางของบอร์ดเข้าไปด้วย', /nav: nav \|\| undefined/.test(cfgSrc));
+  const pageSrc = strip(readFileSync(path.resolve(HERE, '../src/pages/TrailerPlannerPage.jsx'), 'utf8'));
+  ok('หน้าโหมดพ่วงส่งค่านำทางให้ตัวตรวจ', /useTrailerConfig\(/.test(pageSrc) && /boardNav/.test(pageSrc));
+  ok('จุดเตือนแยกสีตามเรื่อง', /pt\.kind === 'boundary'/.test(pageSrc));
 }
 
 // ===========================================================================

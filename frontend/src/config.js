@@ -23,11 +23,24 @@ export const GOOGLE_MAPS_API_KEY = (
 // ตำแหน่งเริ่มต้นของแผนที่ (มทร.ล้านนา ดอยสะเก็ด)
 export const DEFAULT_CENTER = [18.8105, 98.9567];
 
-// ระหว่าง dev (vite dev server = 5173) backend อยู่คนละพอร์ต
-const IS_DEV = typeof window !== 'undefined' && window.location.port === '5173';
+// ระหว่าง dev (vite dev server) backend อยู่คนละพอร์ต
+//
+// ห้ามดูจากเลขพอร์ตอย่างเดียว
+// -------------------------
+// เดิมเช็คว่าพอร์ตเป็น 5173 เท่านั้น ถ้า 5173 ไม่ว่าง vite จะเลื่อนไป 5174/5175 เอง
+// แล้วแอปจะคิดว่าเป็นโหมดใช้งานจริง แล้วยิง API ไปที่เซิร์ฟเวอร์ของ vite
+// ซึ่งไม่มี /api เลย ผลคือหน้าเว็บเปิดได้แต่โหลดแปลง/ต่อบอร์ดไม่ได้เลยสักอย่าง
+// โดยไม่มีข้อความบอกว่าเพราะอะไร (วัดจริง: เปิดที่ 5174 แล้วรายการแปลงว่างเปล่า)
+//
+// import.meta.env.DEV ของ vite เป็นจริงเฉพาะตอนรัน dev server จริง ๆ
+// ส่วนไฟล์ที่ build แล้ว (ซึ่ง backend เป็นคนเสิร์ฟ) จะเป็นเท็จเสมอ
+const IS_DEV = (
+  typeof import.meta !== 'undefined' && import.meta.env ? !!import.meta.env.DEV : false
+) || (typeof window !== 'undefined' && window.location.port === '5173');
 const DEV_BACKEND_PORT = 8000;
 
-export const API_BASE = IS_DEV
+// ชุดทดสอบ import ไฟล์นี้ใน node ซึ่งไม่มี window — ต้องไม่ล่ม
+export const API_BASE = IS_DEV && typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:${DEV_BACKEND_PORT}`
   : '';
 

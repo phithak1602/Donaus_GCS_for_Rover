@@ -4,14 +4,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as turf from '@turf/turf';
 
+import { appendPart, partsOf, removePart } from '../lib/lineParts';
+
 export function useShapeDrawing(plan) {
   const {
     savedLine, setSavedLine, savedPolygon, setSavedPolygon, obstacles, setObstacles, setStation,
+    lineBreaks = [], setLineBreaks,
   } = plan;
 
   const [toolMode, setToolMode] = useState('pan');
   const [polygonType, setPolygonType] = useState('polygon');
   const [obstacleType, setObstacleType] = useState('polygon');
+  /**
+   * เครื่องมือเส้นตรงทำงานสองแบบ
+   *   'continue' = วาดต่อจากปลายเส้นเดิม (ค่าเริ่มต้น — เป็นสิ่งที่ต้องการบ่อยที่สุด)
+   *   'new'      = เริ่มเส้นใหม่ ทิ้งของเดิม
+   */
+  const [lineMode, setLineMode] = useState('continue');
   const [isMapLocked, setIsMapLocked] = useState(false);
 
   const [isDrawing, setIsDrawing] = useState(false);
@@ -85,16 +94,37 @@ export function useShapeDrawing(plan) {
       setSavedPolygon, setStation]
   );
 
+  /** ต่อจากเส้นเดิมอยู่ไหม — มีเส้นเดิมและไม่ได้สั่งเริ่มใหม่ */
+  const continuingLine = toolMode === 'line' && lineMode === 'continue' && savedLine.length >= 1;
+
   const finishDrawing = useCallback(() => {
-    if (toolMode === 'line' && draftPoints.length >= 2) setSavedLine(draftPoints);
-    else if (toolMode === 'polygon' && polygonType === 'polygon' && draftPoints.length >= 3) setSavedPolygon(draftPoints);
+    if (toolMode === 'line') {
+      /**
+       * ต่อเส้น: จุดเดียวก็พอ
+       *
+       * เพราะปลายเส้นเดิมกับจุดใหม่ก็เป็นช่วงหนึ่งช่วงแล้ว
+       * ถ้าบังคับสองจุดเหมือนตอนเริ่มเส้นใหม่ ผู้ใช้จะต่อทีละช่วงไม่ได้
+       */
+      const enough = continuingLine ? draftPoints.length >= 1 : draftPoints.length >= 2;
+      if (enough) {
+        if (continuingLine) {
+          const r = appendPart(savedLine, lineBreaks, draftPoints);
+          setSavedLine(r.line);
+          setLineBreaks?.(r.breaks);
+        } else {
+          setSavedLine(draftPoints);
+          setLineBreaks?.([]);
+        }
+      }
+    } else if (toolMode === 'polygon' && polygonType === 'polygon' && draftPoints.length >= 3) setSavedPolygon(draftPoints);
     else if (toolMode === 'obstacle' && obstacleType === 'polygon' && draftPoints.length >= 3)
       setObstacles([...obstacles, draftPoints]);
 
     setDraftPoints([]);
     setPreviewPoint(null);
     setIsDrawing(false);
-  }, [toolMode, draftPoints, polygonType, obstacleType, obstacles, setSavedLine, setSavedPolygon, setObstacles]);
+  }, [toolMode, draftPoints, polygonType, obstacleType, obstacles, setSavedLine, setSavedPolygon,
+    setObstacles, continuingLine, savedLine, lineBreaks, setLineBreaks]);
 
   const cancelDraft = useCallback(() => {
     setDraftPoints([]);
@@ -103,13 +133,38 @@ export function useShapeDrawing(plan) {
   }, []);
 
   // ---- การแก้ไข ----
+  /**
+   * ลบรูปที่เลือก — เส้นตรงลบได้ทีละท่อน
+   *
+   * ท่อนที่เลือกคือ selectedShape.index (มาจากการคลิกท่อนนั้นบนแผนที่)
+   * ลบท่อนกลางแล้วเส้นที่เหลือจะต่อกันตรง ๆ ข้ามช่วงที่หายไป
+   */
   const deleteSelectedShape = useCallback(() => {
     if (!selectedShape) return;
     if (selectedShape.type === 'polygon') setSavedPolygon([]);
-    else if (selectedShape.type === 'line') setSavedLine([]);
-    else setObstacles(obstacles.filter((_, i) => i !== selectedShape.index));
+    else if (selectedShape.type === 'line') {
+      const parts = partsOf(savedLine, lineBreaks);
+      const at = selectedShape.index;
+      if (parts.length > 1 && at >= 0 && at < parts.length) {
+        const r = removePart(savedLine, lineBreaks, at);
+        setSavedLine(r.line);
+        setLineBreaks?.(r.breaks);
+        setSelectedShape(null);
+        return;
+      }
+      setSavedLine([]);
+      setLineBreaks?.([]);
+    } else setObstacles(obstacles.filter((_, i) => i !== selectedShape.index));
     setSelectedShape(null);
-  }, [selectedShape, obstacles, setSavedPolygon, setSavedLine, setObstacles]);
+  }, [selectedShape, obstacles, savedLine, lineBreaks, setSavedPolygon, setSavedLine,
+    setLineBreaks, setObstacles]);
+
+  /** ลบเส้นตรงทั้งเส้น (ทุกท่อน) */
+  const deleteWholeLine = useCallback(() => {
+    setSavedLine([]);
+    setLineBreaks?.([]);
+    setSelectedShape(null);
+  }, [setSavedLine, setLineBreaks]);
 
   const onVertexDrag = useCallback((idx, e) => {
     // อัปเดตภาพผ่าน Leaflet ตรง ๆ ระหว่างลาก เพื่อไม่ให้ React state แย่งกัน
@@ -189,8 +244,11 @@ export function useShapeDrawing(plan) {
     obstacleType, setObstacleType,
     isMapLocked, setIsMapLocked,
     isDrawing, draftPoints, previewPoint, previewShapeCoords,
+    lineMode, setLineMode, continuingLine,
+    lineParts: partsOf(savedLine, lineBreaks),
     handleMapMove, handleMapClick, finishDrawing, cancelDraft,
     selectedShape, setSelectedShape, selectedShapeRef, handlersRef,
     deleteSelectedShape,
+    deleteWholeLine,
   };
 }

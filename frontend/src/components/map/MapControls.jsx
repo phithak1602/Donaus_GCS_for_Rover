@@ -1,9 +1,14 @@
 // ==========================================
 // คอมโพเนนต์เล็ก ๆ ที่ทำงานกับ instance ของแผนที่โดยตรง
 // ==========================================
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMap, useMapEvents } from 'react-leaflet';
-import { LocateFixed } from 'lucide-react';
+
+import {
+  ZOOM_MIN, ZOOM_MAX, ZOOM_SNAP, ZOOM_STEPS,
+  snapZoom, nextZoom, formatZoom, metersAcross, formatAcross,
+} from '../../lib/mapZoom';
+import { LocateFixed, Minus, Plus, Search, X } from 'lucide-react';
 import L, { warpIcon } from './icons';
 import { applyOffset, removeOffset } from '../../lib/geo';
 import { DEFAULT_CENTER } from '../../config';
@@ -70,6 +75,119 @@ export function MapInvalidator() {
 }
 
 /** ปุ่มลอยสำหรับบินไปที่ตำแหน่งรถ */
+/**
+ * ปุ่มซูมแบบละเอียด
+ *
+ * ทำไมไม่ใช้ปุ่มซูมมาตรฐานของ Leaflet
+ * ---------------------------------
+ * ของมาตรฐานซูมทีละ 1 ระดับตายตัว ซึ่ง 1 ระดับ = กำลังขยายเพิ่มเท่าตัว
+ * หน้างานที่ต้องเล็งจุดให้ตรง ระยะที่อยากได้มักอยู่ระหว่างสองระดับนั้นพอดี
+ *
+ * ตัวนี้ให้เลือก "ก้าวต่อหนึ่งคลิก" ได้เอง (0.1 / 0.25 / 0.5 / 1 ระดับ)
+ * และมีแถบเลื่อนให้กระโดดไประดับที่ต้องการตรง ๆ พร้อมบอกว่าระดับนั้น
+ * เห็นพื้นที่กว้างจริงกี่เมตร ซึ่งเข้าใจง่ายกว่าเลขระดับ
+ *
+ * ใช้ได้ตอนกำลังวาดรูปด้วย เพราะตอนนั้นลูกกลิ้งถูกปิดไว้ (กันลากแล้วได้จุดเต็มไปหมด)
+ * แต่ปุ่มพวกนี้ยังกดได้ จึงซูมเข้าไปวางจุดให้แม่นขึ้นได้โดยไม่ต้องยกเลิกที่วาดค้างไว้
+ */
+/** จำไว้ว่าผู้ใช้กางหรือเก็บกล่องซูมไว้ — ครั้งต่อไปจะได้เหมือนเดิม */
+const ZOOM_OPEN_KEY = 'gcs.zoomCtrlOpen';
+const loadOpen = () => {
+  try { return localStorage.getItem(ZOOM_OPEN_KEY) === '1'; } catch (e) { return false; }
+};
+const saveOpen = (v) => {
+  try { localStorage.setItem(ZOOM_OPEN_KEY, v ? '1' : '0'); } catch (e) { /* โหมดส่วนตัวเขียนไม่ได้ */ }
+};
+
+export function MapZoomControl() {
+  const map = useMap();
+  const [zoom, setZoom] = useState(() => map.getZoom());
+  const [step, setStep] = useState(0.25);
+  /**
+   * ค่าเริ่มต้นคือ "เก็บ" ไม่ใช่ "กาง"
+   *
+   * กล่องนี้ไม่ใช่ของที่ต้องใช้ตลอดเวลา ส่วนใหญ่หมุนลูกกลิ้งก็พอแล้ว
+   * (ซึ่งตอนนี้ละเอียดขึ้น 3 เท่าแล้วด้วย) จะกางมาใช้เฉพาะตอนต้องการระดับเป๊ะ ๆ
+   * ปล่อยให้กางค้างไว้ก็มีแต่บังแผนที่เปล่า ๆ
+   */
+  const [open, setOpen] = useState(loadOpen);
+
+  useMapEvents({
+    zoom: () => setZoom(map.getZoom()),
+    zoomend: () => setZoom(map.getZoom()),
+  });
+
+  const toggle = () => setOpen((v) => { saveOpen(!v); return !v; });
+  const go = (dir) => map.setZoom(nextZoom(map.getZoom(), step, dir));
+  const across = formatAcross(metersAcross(zoom, map.getSize().x, map.getCenter().lat));
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="zoom-pill"
+        onClick={(e) => { e.stopPropagation(); toggle(); }}
+        title="ตั้งระดับซูมแบบละเอียด"
+      >
+        <Search size={12} />
+        <span>{formatZoom(zoom)}</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="zoom-ctrl" onClick={(e) => e.stopPropagation()}>
+      <div className="zoom-ctrl-head">
+        <span className="zoom-ctrl-level">ซูม {formatZoom(zoom)}</span>
+        {across && <span className="zoom-ctrl-across">~{across}</span>}
+        <button type="button" className="zoom-ctrl-close" onClick={toggle} title="เก็บกล่อง">
+          <X size={12} />
+        </button>
+      </div>
+
+      <div className="zoom-ctrl-row">
+        <button
+          type="button" className="zoom-ctrl-btn" title={`ถอยออก ${step} ระดับ`}
+          onClick={() => go(-1)} disabled={zoom <= ZOOM_MIN}
+        >
+          <Minus size={14} />
+        </button>
+        <input
+          type="range"
+          className="zoom-ctrl-slider"
+          min={ZOOM_MIN}
+          max={ZOOM_MAX}
+          step={ZOOM_SNAP}
+          value={zoom}
+          onChange={(e) => map.setZoom(snapZoom(Number(e.target.value)))}
+          title="เลื่อนเพื่อเลือกระดับซูม"
+        />
+        <button
+          type="button" className="zoom-ctrl-btn" title={`เข้าใกล้ ${step} ระดับ`}
+          onClick={() => go(1)} disabled={zoom >= ZOOM_MAX}
+        >
+          <Plus size={14} />
+        </button>
+      </div>
+
+      <div className="zoom-ctrl-steps">
+        <span className="zoom-ctrl-label">ก้าว</span>
+        {ZOOM_STEPS.map((v) => (
+          <button
+            key={v}
+            type="button"
+            className={`zoom-ctrl-step ${step === v ? 'is-on' : ''}`}
+            onClick={() => setStep(v)}
+            title={`กดปุ่ม + − ทีละ ${v} ระดับ`}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function CenterMapButton({ lat, lng }) {
   const map = useMap();
   const targetLat = lat && lat !== 0 ? lat : DEFAULT_CENTER[0];
@@ -118,15 +236,20 @@ export function MapMouseTracker({ targetRef, setCursorPos = null }) {
   return null;
 }
 
-/** บินไปยังพิกัดที่ผู้ใช้พิมพ์ */
-export function MapWarper({ target, setTarget }) {
+/**
+ * บินไปยังพิกัดที่ผู้ใช้พิมพ์ หรือจุดที่ระบบชี้ให้ดู
+ *
+ * ตั้งระดับซูมได้ เพราะการไปดู "หัวมุมที่เกินองศา" ต้องซูมใกล้กว่าการค้นหาที่ตั้ง
+ * ไม่งั้นเห็นแค่เส้นเขียวเส้นเดียว แยกไม่ออกว่ามุมอยู่ตรงไหน
+ */
+export function MapWarper({ target, setTarget, zoom = 18 }) {
   const map = useMap();
   useEffect(() => {
     if (target) {
-      map.flyTo([target.lat, target.lng], 18, { duration: 1.5 });
+      map.flyTo([target.lat, target.lng], zoom, { duration: 1.5 });
       setTarget(null);
     }
-  }, [target, map, setTarget]);
+  }, [target, map, setTarget, zoom]);
   return null;
 }
 
