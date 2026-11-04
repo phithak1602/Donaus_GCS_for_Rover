@@ -291,24 +291,39 @@ for (const r of rows) {
   if (Math.abs(first[0] - last[0]) > 1e-9 || Math.abs(first[1] - last[1]) > 1e-9) ring.push(first);
   let poly;
   try { poly = turf.polygon([ring.map((p) => [p[1], p[0]])]); } catch (e) { continue; }
-  // เผื่อขอบไว้ 1 ม. เพราะเส้นทางจงใจแตะขอบ และ turf ปัดเศษระดับเซนติเมตร
+  const straddles = (r.f.obstacles || []).some((o) => {
+    const pts = o && o.points ? o.points : o;
+    if (!pts || pts.length < 3) return false;
+    try {
+      const orng = pts.map((q) => [q[1], q[0]]);
+      orng.push(orng[0]);
+      return turf.lineIntersect(turf.lineString(ring.map((q) => [q[1], q[0]])),
+        turf.lineString(orng)).features.length > 0;
+    } catch (e) { return false; }
+  });
+  const limitM = straddles ? 2.0 : 1.0;
   let outside = 0;
   const step = Math.max(1, Math.floor(r.up.length / 400));
   for (let i = 0; i < r.up.length; i += step) {
     const pt = turf.point([r.up[i][1], r.up[i][0]]);
     if (!turf.booleanPointInPolygon(pt, poly)
-      && turf.pointToLineDistance(pt, turf.lineString(ring.map((p) => [p[1], p[0]])), { units: 'meters' }) > 1.0) {
+      && turf.pointToLineDistance(pt, turf.lineString(ring.map((p) => [p[1], p[0]])), { units: 'meters' }) > limitM) {
       outside += 1;
     }
   }
   /**
-   * เผื่อไว้ 1 เมตร เพราะสองอย่าง
-   *   1. เส้นทางจงใจแตะขอบ และตัวคุมกรอบยอมให้เลยได้ 0.25 ม. (EDGE_TOL)
-   *   2. ถ้าก้อนคร่อมขอบแปลงจนช่องที่เหลือแคบกว่าระยะเผื่อ ตัวสร้างจะเลือก
-   *      ออกนอกแปลงแทนที่จะเบียดก้อน — เป็นการเลือกที่ตั้งใจ และตอนนี้มีป้าย
-   *      เตือนบนการ์ดแล้ว (outCount/outMaxM)  ที่ห้ามคือหลุดไปไกลกว่านั้น
+   * เกณฑ์ไม่เท่ากันทุกแปลง ขึ้นกับว่าก้อนคร่อมขอบแปลงไหม
+   *
+   * ปกติเส้นทางจงใจแตะขอบ และตัวคุมกรอบยอมให้เลยได้ 0.25 ม. (EDGE_TOL)
+   * จึงเผื่อไว้ 1 เมตรก็เหลือเฟือ
+   *
+   * แต่ถ้ามีก้อน "คร่อมขอบแปลง" ช่องที่เหลือระหว่างก้อนกับขอบอาจแคบกว่าระยะเผื่อ
+   * (วัดกับแปลงจริง: เหลือ 0.45 ม. แต่ต้องเผื่อ 0.3 ม. ต่อข้าง) แปลว่าไม่มี
+   * ทางเชื่อมที่อยู่ในแปลงจริง ๆ  ตัวสร้างจึงเลือกออกนอกแปลงแทนที่จะเบียดก้อน
+   * ซึ่งถูกแล้ว และตอนนี้การ์ดมีป้ายบอกระยะที่หลุดออกไปด้วย
    */
-  ok(`${r.nm} — ไม่มีจุดหลุดออกนอกแปลงเกิน 1 ม.`, outside === 0, `${outside} จุด`);
+  ok(`${r.nm} — ไม่มีจุดหลุดออกนอกแปลงเกิน ${limitM} ม.`, outside === 0,
+    `${outside} จุด${straddles ? ' (แปลงนี้มีก้อนคร่อมขอบ)' : ''}`);
 }
 
 head('10. ไม่มีขาที่ยาวผิดปกติ (จุดกระโดดข้ามแปลง)');

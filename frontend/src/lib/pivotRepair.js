@@ -87,6 +87,31 @@ function sliceByDist(xy, acc, d0, d1) {
  * Dubins ต่อสองท่าที่ใกล้กันแต่หันทิศเดียวกันได้ด้วยการวนครบรอบเท่านั้น
  * ซึ่งไม่หยุดหมุนก็จริง แต่รถวนเป็นวงกลม 20 ม. โดยไม่ได้ทำอะไร
  */
+/** นับจำนวนวงที่วิ่งเปล่า — ใช้เทียบก่อน/หลังซ่อมทั้งเส้น */
+function countWasteLoops(xy, R) {
+  const acc = cumulative(xy);
+  const dirAt = (i) => {
+    const a = xy[Math.max(0, i - 1)];
+    const b = xy[Math.min(xy.length - 1, i + 1)];
+    return Math.atan2(b[1] - a[1], b[0] - a[0]);
+  };
+  let n = 0;
+  for (let i = 0; i < xy.length; i += 1) {
+    for (let j = i + 3; j < xy.length; j += 1) {
+      if (acc[j] - acc[i] > R * 12) break;
+      if (acc[j] - acc[i] < R * 4) continue;
+      if (Math.hypot(xy[j][0] - xy[i][0], xy[j][1] - xy[i][1]) > 1.5) continue;
+      let d = Math.abs(dirAt(j) - dirAt(i)) % (Math.PI * 2);
+      if (d > Math.PI) d = Math.PI * 2 - d;
+      if (d > (40 * Math.PI) / 180) continue;
+      n += 1;
+      i = j;
+      break;
+    }
+  }
+  return n;
+}
+
 function hasWasteLoop(xy, R) {
   const acc = cumulative(xy);
   const dirAt = (i) => {
@@ -154,6 +179,10 @@ export function repairPivots(points, opts = {}) {
   let xy = dedupeXY(points.map((p) => frame.toXY(p)));
   const first = sim(xy);
   const before = first.pivotCount;
+  // จำนวนวงวิ่งเปล่าของเส้นเดิม — ใช้เทียบตอนตัดสินว่าซ่อมแล้วดีขึ้นจริงไหม
+  const wasteBefore = countWasteLoops(xy, R);
+  // ค่าปัจจุบันระหว่างซ่อม — ใช้กันไม่ให้การซ่อมแต่ละครั้งสร้างวงใหม่
+  let wasteNow = wasteBefore;
   if (before === 0 || first.stuck) return none({ before, after: before });
 
   // ระยะตัดที่จะลอง เรียงจากตัดน้อยไปมาก (ตัดน้อย = เสียพื้นที่น้อย)
@@ -259,6 +288,18 @@ export function repairPivots(points, opts = {}) {
         const sc = localScore(path, dE - maxSkipM, dE + addLen + maxSkipM);
         if (sc.stuck || sc.pivots >= base.pivots) continue;
         if (!(sc.hitch < limit || sc.hitch <= base.hitch)) continue;
+        /**
+         * วงวิ่งเปล่าที่ปิดกับเส้นเดิม "นอกหน้าต่าง"
+         *
+         * การตรวจข้างบนดูเฉพาะช่วง ±12R รอบจุดที่ซ่อม  แต่ทางใหม่อาจไปบรรจบ
+         * กับเส้นเดิมที่อยู่ไกลออกไป หรือไปปิดวงกับทางที่ซ่อมไว้ก่อนหน้า
+         * ซึ่งหน้าต่างนั้นมองไม่เห็น  (วัดกับแปลงจริงแบบแบ่งเซลล์: ได้วงยาว 35 ม.
+         *  ที่รถวิ่งวนกลับมาที่เดิมโดยไม่ได้เก็บอะไรเพิ่ม)
+         *
+         * นับทั้งเส้นตรงนี้ถึงจะจับได้ และเสียเวลาไม่มาก เพราะมาถึงตรงนี้
+         * เฉพาะทางที่ผ่านด่านอื่นครบแล้วเท่านั้น
+         */
+        if (countWasteLoops(path, R) > wasteNow) continue;
         best = { path, skip: b + f, add: addLen };
         break;
       }
@@ -267,6 +308,7 @@ export function repairPivots(points, opts = {}) {
 
     if (best) {
       xy = best.path;
+      wasteNow = countWasteLoops(xy, R);
       repaired += 1;
       skippedM += best.skip;
       addedM += best.add;
@@ -280,8 +322,20 @@ export function repairPivots(points, opts = {}) {
    * การซ่อมทีละจุดวัดแค่ช่วงรอบ ๆ  ถ้ารวมกันแล้วไม่ดีขึ้นจริง คืนเส้นเดิมทั้งเส้น
    */
   const last = sim(xy);
+  /**
+   * วงวิ่งเปล่าต้องไม่เพิ่มขึ้นเมื่อดูทั้งเส้น
+   *
+   * ตอนซ่อมทีละจุดมีการตรวจวงเสียเปล่าอยู่แล้ว แต่ตรวจเฉพาะหน้าต่างรอบจุดนั้น
+   * วงที่เกิดจาก "ทางใหม่ไปบรรจบกับเส้นเดิมที่อยู่ไกลออกไป" จึงหลุดการตรวจ
+   * (วัดกับแปลงจริง แบบแบ่งเซลล์: ก่อนซ่อม 0 วง หลังซ่อม 1 วง ยาว 35 ม.
+   *  ซึ่งคือรถวิ่งวนกลับมาที่เดิมโดยไม่ได้เก็บอะไรเพิ่ม)
+   *
+   * ถือเป็น "แย่กว่าเดิม" เหมือนกรณีหยุดหมุนเพิ่ม จึงคืนเส้นเดิมทั้งเส้น
+   */
+  const wasteAfter = countWasteLoops(xy, R);
   const better = !last.stuck && last.pivotCount < before
-    && (!geo || last.pivotsOverLimit <= first.pivotsOverLimit);
+    && (!geo || last.pivotsOverLimit <= first.pivotsOverLimit)
+    && wasteAfter <= wasteBefore;
   if (!better) return none({ tried, before, after: before, rejected: true });
 
   return {

@@ -565,14 +565,6 @@ export function simplifyPath(points, opts = {}) {
     }
   });
 
-  let maxError = 0;
-  let seg = 0;
-  for (let i = 0; i < points.length; i++) {
-    while (seg < idx.length - 2 && idx[seg + 1] < i) seg++;
-    const a = xy[idx[seg]];
-    const b = xy[idx[Math.min(seg + 1, idx.length - 1)]];
-    maxError = Math.max(maxError, pointToSegmentDist(xy[i], a, b));
-  }
 
   // ---- ขั้นสุดท้าย: ลบ "หนาม" ที่ทำให้รถต้องกลับตัวเพื่อขยับไม่กี่เซนติเมตร ----
   //
@@ -637,6 +629,32 @@ export function simplifyPath(points, opts = {}) {
     finalPts.push(lastPt);
   } else if (curved.points.length && finalPts[finalPts.length - 1] !== lastPt) {
     finalPts[finalPts.length - 1] = lastPt;
+  }
+
+  /**
+   * ความคลาดต้องวัดกับเส้นที่ส่งขึ้นรถจริง ไม่ใช่วัดกลางทาง
+   *
+   * เดิมคำนวณทันทีหลังขั้น Douglas-Peucker ซึ่งยังเหลืออีกสามขั้นที่ขยับเส้นได้อีก
+   * (ลบหนาม · รวมจุดที่ชิดกันกว่า WP_RADIUS · ใส่ส่วนโค้งแทนมุมที่ต้องหยุดหมุน)
+   * ตัวเลขที่โชว์จึงต่ำกว่าความจริง  วัดกับแปลงจริงผ่านแผงแบบแผนเส้นทาง:
+   * แอปบอก 0.16 ม. แต่เส้นที่ส่งขึ้นรถจริงเบี่ยงถึง 0.50 ม. (ต่ำไป 34 ซม.)
+   *
+   * ผู้ใช้ตั้ง "ค่าคลาดเคลื่อนสูงสุด" โดยเชื่อตัวเลขนี้ ถ้ามันโกหกก็ตั้งค่าผิดตาม
+   */
+  const finalXy = finalPts.map(frame.toXY);
+  let maxError = 0;
+  if (finalXy.length >= 2) {
+    let seg = 0;
+    for (let i = 0; i < xy.length; i += 1) {
+      // เลื่อนช่วงอ้างอิงไปข้างหน้าเรื่อย ๆ แล้ววัดกับช่วงนี้และช่วงถัดไป
+      // (จุดเดิมหนึ่งจุดอาจตกอยู่ระหว่างรอยต่อของสองช่วงบนเส้นใหม่)
+      let best = Infinity;
+      for (let k = Math.max(0, seg - 1); k < Math.min(finalXy.length - 1, seg + 2); k += 1) {
+        const d = pointToSegmentDist(xy[i], finalXy[k], finalXy[k + 1]);
+        if (d < best) { best = d; if (k > seg) seg = k; }
+      }
+      if (best > maxError) maxError = best;
+    }
   }
 
   return {
