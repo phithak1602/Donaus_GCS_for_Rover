@@ -1,10 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="th" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/src/assets/logo_s.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#F9F9FB" />
     <title>Donaus-Rover</title>
+    <script>
+      // ตั้งธีมก่อน React วาด จอจะได้ไม่กระพริบสีผิดตอนเปิด
+      // คีย์และค่าปริยายต้องตรงกับ src/hooks/useTheme.js
+      (function () {
+        var t = 'light';
+        try {
+          var v = localStorage.getItem('gcs.theme');
+          if (v === 'light' || v === 'dark') t = v;
+        } catch (e) { /* โหมดส่วนตัวอ่านไม่ได้ ใช้ค่าปริยาย */ }
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', t === 'dark' ? '#161618' : '#F9F9FB');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

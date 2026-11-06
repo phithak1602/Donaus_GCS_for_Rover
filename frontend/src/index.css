@@ -1,28 +1,164 @@
-@import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap');
 @import "leaflet/dist/leaflet.css";
 
+/* ==========================================================================
+   Design tokens — โทน iOS (ดู docs/design-reference)
+
+   สลับธีมด้วย data-theme บน <html> ("light" | "dark")
+   ค่าที่เลือกเก็บใน localStorage (hooks/useTheme.js) และ index.html
+   ตั้งค่าให้ก่อน React วาด จอจึงไม่กระพริบตอนเปิด
+
+   สีสถานะ (green / red / orange) ใช้บอกสถานะเท่านั้น ห้ามใช้ตกแต่ง
+   ========================================================================== */
 :root {
-  --bg-dark: #0f141a;
-  --panel-bg: #182029;
-  --panel-border: #2a3441;
-  --accent-green: #00d65f;
-  --accent-green-dim: rgba(0, 214, 95, 0.15);
-  --accent-red: #ff4b4b;
-  --accent-yellow: #ffb800;
-  --text-primary: #ffffff;
-  --text-secondary: #8c97a5;
-  --sidebar-w: 220px;
-  --right-panel-w: 300px;
+  color-scheme: light;
+
+  --bg: #F2F2F7;
+  --card: #FFFFFF;
+  --sheet: #FFFFFF;
+  --tile: #F2F2F7;
+  --card-raised: #FFFFFF;
+  --glass: rgba(255, 255, 255, 0.95);
+  --fill: rgba(118, 118, 128, 0.12);
+  --input: rgba(118, 118, 128, 0.12);
+  --label: #000000;
+  --label2: #6E6E73;
+  --separator: rgba(60, 60, 67, 0.14);
+  --tint: #0066CC;
+  --tint-fill: #0071E3;
+  --green: #1E7F37;
+  --red: #D70015;
+  --orange: #A34400;
+  --switch-on: #34C759;
+  --switch-off: rgba(120, 120, 128, 0.16);
+  --seg-on: #FFFFFF;
+
+  /* สีพื้นจางของสีสถานะ (alpha 0.10–0.20) */
+  --green-soft: rgba(52, 199, 89, 0.14);
+  --red-soft: rgba(255, 59, 48, 0.10);
+  --orange-soft: rgba(255, 149, 0, 0.12);
+  --tint-soft: rgba(0, 113, 227, 0.10);
+
+  /* ตัวช่วยจากไฟล์ดีไซน์ */
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.14);
+  --scrim: rgba(0, 0, 0, 0.28);
+  --track: rgba(120, 120, 128, 0.2);
+  --bar: #F9F9FB;
+  --tabbar: rgba(249, 249, 251, 0.96);
+  --tab-off: #6E6E73;
+  --sel: rgba(0, 113, 227, 0.08);
+  --sel-border: #0071E3;
+  --sel-row: rgba(0, 113, 227, 0.10);
+  --on-red: #FFFFFF;
+  --code-bg: rgba(255, 255, 255, 0.7);
+  --sheet-bg: #F2F2F7;
+  --sheet-tile: #FFFFFF;
+  --grabber: rgba(60, 60, 67, 0.3);
+  --logo-red: #E0262B;
+
+  /*
+   * สีของเส้นทาง/หมุดบนแผนที่ดาวเทียม — ไม่เปลี่ยนตามธีม
+   * ภาพดาวเทียมไม่ได้สว่างหรือมืดตามธีม สีพวกนี้ต้องสดพอจะเห็นบนหญ้าเสมอ
+   */
+  --map-green: #00d65f;
+  --map-red: #ff4b4b;
+  --map-yellow: #ffb800;
+  --map-blue: #38adff;
+
+  /* ฟอนต์และตัวเลข */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Noto Sans Thai", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /*
+   * ชื่อตัวแปรเดิม — ชี้ไปที่ token ใหม่
+   * inline style เดิมในหน้าเว็บ (เช่น var(--accent-green)) จึงเปลี่ยนตามธีมได้เอง
+   * และชุดทดสอบที่ตรวจชื่อตัวแปรเหล่านี้ยังใช้ได้เหมือนเดิม
+   */
+  --bg-dark: var(--bg);
+  --panel-bg: var(--card);
+  --panel-border: var(--separator);
+  --accent-green: var(--green);
+  --accent-green-dim: var(--green-soft);
+  --accent-red: var(--red);
+  --accent-yellow: var(--orange);
+  --accent-blue: var(--tint);
+  --text-primary: var(--label);
+  --text-secondary: var(--label2);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --card: #1C1C1E;
+  --sheet: #1C1C1E;
+  --tile: #2C2C2E;
+  --card-raised: #3A3A3C;
+  --glass: rgba(28, 28, 30, 0.94);
+  --fill: rgba(118, 118, 128, 0.24);
+  --input: rgba(118, 118, 128, 0.24);
+  --label: #FFFFFF;
+  --label2: #AEAEB2;
+  --separator: rgba(84, 84, 88, 0.55);
+  --tint: #4DA3FF;
+  --tint-fill: #0071E3;
+  --green: #30D158;
+  --red: #FF6961;
+  --orange: #FFB340;
+  --switch-on: #30D158;
+  --switch-off: rgba(120, 120, 128, 0.32);
+  --seg-on: #636366;
+
+  --green-soft: rgba(48, 209, 88, 0.16);
+  --red-soft: rgba(255, 69, 58, 0.18);
+  --orange-soft: rgba(255, 159, 10, 0.16);
+  --tint-soft: rgba(10, 132, 255, 0.18);
+
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --track: rgba(120, 120, 128, 0.32);
+  --bar: #161618;
+  --tabbar: rgba(22, 22, 24, 0.96);
+  --tab-off: #98989D;
+  --sel: rgba(10, 132, 255, 0.16);
+  --sel-border: #4DA3FF;
+  --sel-row: rgba(10, 132, 255, 0.22);
+  --on-red: #000000;
+  --code-bg: rgba(0, 0, 0, 0.35);
+  --sheet-bg: #1C1C1E;
+  --sheet-tile: #2C2C2E;
+  --grabber: rgba(235, 235, 245, 0.3);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+html { font-size: 16px; }
+
 body {
-  font-family: 'Prompt', 'Outfit', sans-serif;
-  background-color: var(--bg-dark);
-  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.4;
+  background-color: var(--bg);
+  color: var(--label);
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
 }
+
+button, input, select, textarea { font-family: inherit; color: inherit; }
+
+/* ซ่อนแถบเลื่อนทุกจุด แต่ยังเลื่อนได้ตามปกติ */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
+/* ไอคอนเส้นทั้งแอป — เส้น 1.8 ปลายมน */
+svg.lucide { stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.tnum { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); }
 
 /* Layout */
 .donaus-app {
@@ -204,74 +340,402 @@ body {
   padding-bottom: 8px;
 }
 
-/* Controls */
-.donaus-btn {
-  background-color: var(--panel-border); color: var(--text-primary);
-  border: 1px solid transparent; border-radius: 8px; padding: 10px 14px;
-  font-family: inherit; font-size: 0.85rem; cursor: pointer; transition: 0.2s;
-  display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500;
-}
-.donaus-btn:hover { background-color: #354253; }
-.donaus-btn.primary { background-color: var(--accent-green); color: #000; border-color: var(--accent-green); }
-.donaus-btn.primary:hover { background-color: #00bf55; box-shadow: inset 0 0 0 1px rgba(0,214,95,0.3); }
-.donaus-btn.danger { background-color: var(--accent-red); color: white; border-color: var(--accent-red); }
+/* ==========================================================================
+   ตัวควบคุมพื้นฐาน (iOS)
+   ========================================================================== */
 
-.donaus-input {
-  background-color: var(--bg-dark); border: 1px solid var(--panel-border);
-  color: var(--text-primary); border-radius: 8px; padding: 10px 12px;
-  width: 100%; font-family: inherit; outline: none; transition: 0.2s; font-size: 0.85rem;
+/* ปุ่มทั่วไป — สูงอย่างน้อย 44px กดง่ายบนแท็บเล็ต */
+.donaus-btn,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--label);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
-.donaus-input:focus { border-color: var(--accent-green); }
-select.donaus-input option { background-color: #1a232f; color: white; }
+.donaus-btn:hover:not(:disabled),
+.btn:hover:not(:disabled) { filter: brightness(0.96); }
+:root[data-theme="dark"] .donaus-btn:hover:not(:disabled),
+:root[data-theme="dark"] .btn:hover:not(:disabled) { filter: brightness(1.12); }
+.donaus-btn:active:not(:disabled),
+.btn:active:not(:disabled) { opacity: 0.75; }
+.donaus-btn:disabled,
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.donaus-btn:focus-visible,
+.btn:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
 
-.form-label { display: block; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 6px; }
+.donaus-btn.primary, .btn-primary { background: var(--tint-fill); color: #FFFFFF; }
+.donaus-btn.danger, .btn-danger { background: var(--red-soft); color: var(--red); }
+.donaus-btn.outline, .btn-tint { background: var(--fill); color: var(--tint); }
+.donaus-btn.secondary, .btn-soft { background: var(--tint-soft); color: var(--tint); }
+.btn-green { background: var(--green-soft); color: var(--green); }
+.btn-red { background: var(--red-soft); color: var(--red); }
+.btn-plain { background: transparent; color: var(--tint); }
+.donaus-btn.active { background: var(--tint-soft); color: var(--tint); }
+.btn-lg { min-height: 50px; border-radius: 14px; font-size: 16px; }
+.btn-block { width: 100%; }
+.btn-sm { min-height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13px; }
 
-.tool-group { 
-  display: flex; 
-  background: rgba(0, 0, 0, 0.2); 
-  border-radius: 8px; 
-  border: 1px solid var(--panel-border); 
-  overflow: hidden; 
+/* ปุ่มไอคอนกลม/เหลี่ยมมน */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--tint);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.tool-group .donaus-btn {
-  flex: 1; border-radius: 0; border: none; border-right: 1px solid var(--panel-border);
-  background: transparent; color: var(--text-secondary);
-  padding: 8px 4px; justify-content: center;
-}
-.tool-group .donaus-btn:last-child { border-right: none; }
-.tool-group .donaus-btn.active {
-  background: var(--accent-green-dim); color: var(--accent-green); font-weight: 600;
-}
+.icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.icon-btn.is-round { border-radius: 50%; }
+.icon-btn.is-close { width: 32px; height: 32px; border-radius: 16px; color: var(--label2); }
 
-.tool-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
+/* ช่องกรอก */
+.donaus-input,
+.ios-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--input);
+  color: var(--label);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+  transition: box-shadow 0.15s ease;
 }
-.tool-grid .donaus-btn {
-  justify-content: flex-start;
-  padding: 10px 12px;
+textarea.donaus-input,
+textarea.ios-input { padding: 10px 12px; min-height: 0; line-height: 1.4; resize: vertical; }
+.donaus-input:focus,
+.ios-input:focus { box-shadow: 0 0 0 2px var(--tint); }
+.donaus-input::placeholder,
+.ios-input::placeholder { color: var(--label2); opacity: 0.8; }
+select.donaus-input,
+select.ios-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238E8E93' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+select.donaus-input option,
+select.ios-input option { background-color: var(--sheet); color: var(--label); }
+
+/* ช่องตัวเลขแบบแถว (ชิดขวา + หน่วย) */
+.ios-inline-input {
+  width: 64px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
-  font-size: 0.8rem;
+  background: var(--input);
+  color: var(--label);
+  font: inherit;
+  font-size: 15px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  outline: none;
 }
-.tool-grid .donaus-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+.ios-inline-input:focus { box-shadow: 0 0 0 2px var(--tint); }
+.ios-unit { width: 22px; flex: none; font-size: 14px; color: var(--label2); }
+
+.form-label,
+.ios-label { display: block; font-size: 12px; color: var(--label2); margin-bottom: 6px; }
+.ios-hint { font-size: 12px; color: var(--label2); line-height: 1.5; margin-top: 4px; }
+.form-group { display: flex; flex-direction: column; }
+
+/* หัวข้อหมวดเหนือกลุ่ม */
+.ios-caption {
+  display: block;
+  margin: 18px 4px 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--label2);
 }
-.tool-grid .donaus-btn.active {
-  background: rgba(0, 214, 95, 0.15);
-  border-color: var(--accent-green);
-  color: var(--accent-green);
+.ios-caption:first-child { margin-top: 4px; }
+.ios-caption-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 18px 4px 6px;
+}
+.ios-caption-row .ios-caption { margin: 0; }
+.ios-note { margin: 8px 4px 0; font-size: 12px; line-height: 1.5; color: var(--label2); }
+
+/* กลุ่มรายการแบบ iOS (grouped list) */
+.ios-group {
+  border-radius: 14px;
+  background: var(--tile);
+  overflow: hidden;
+}
+.ios-group.is-card { background: var(--card); border-radius: 16px; }
+.ios-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.ios-group > * + *,
+.ios-row.has-top { border-top: 1px solid var(--separator); }
+.ios-group > .no-sep { border-top: 0; }
+.ios-row.is-tall { min-height: 52px; }
+.ios-row.is-xtall { min-height: 56px; padding-top: 6px; padding-bottom: 6px; }
+.ios-row-main { min-width: 0; flex: 1 1 auto; }
+.ios-row-title { font-size: 15px; color: var(--label); }
+.ios-row-sub { font-size: 12px; color: var(--label2); line-height: 1.35; margin-top: 1px; }
+.ios-row-value {
+  flex: none;
+  text-align: right;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ios-row-value small { display: block; font-size: 12px; font-weight: 400; color: var(--label2); }
+.ios-row-end { display: flex; align-items: center; gap: 6px; flex: none; }
+.ios-row-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--tint);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.ios-row-btn.is-red { color: var(--red); }
+.ios-row-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ios-row-btn:active:not(:disabled) { background: var(--fill); }
+
+/* สวิตช์ iOS 51×31 — เป็น <input type="checkbox"> เดิม เปลี่ยนแค่หน้าตา */
+input[type="checkbox"].ios-switch {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--switch-off);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+input[type="checkbox"].ios-switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease;
+}
+input[type="checkbox"].ios-switch:checked { background: var(--switch-on); }
+input[type="checkbox"].ios-switch:checked::before { transform: translateX(20px); }
+input[type="checkbox"].ios-switch:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+input[type="checkbox"].ios-switch:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ช่องติ๊ก (ใช้กับรายการแปลงอ้างอิง) */
+input[type="checkbox"].ios-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--tint-fill);
+  cursor: pointer;
+}
+
+/* Segmented control — ตัวเลือก 2–4 ค่า */
+.seg {
+  display: flex;
+  gap: 0;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--fill);
+}
+.seg > button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.seg > button.is-on,
+.seg > button.active,
+.seg > button[aria-selected="true"],
+.seg > button[aria-pressed="true"] {
+  background: var(--seg-on);
+  box-shadow: var(--shadow-sm);
   font-weight: 600;
 }
+.seg > button:disabled { opacity: 0.4; cursor: not-allowed; }
+.seg > button:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
+.seg.is-inline { border-radius: 9px; }
+.seg.is-inline > button { height: 30px; padding: 0 14px; border-radius: 7px; flex: 0 1 auto; }
+.seg.is-tall > button { height: 36px; font-size: 14px; }
 
-.mission-details { background: var(--bg-dark); border-radius: 10px; border: 1px solid var(--panel-border); overflow: hidden; }
-.mission-row { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--panel-border); font-size: 0.85rem; }
-.mission-row:last-child { border-bottom: none; }
-.mission-row .lbl { color: var(--text-secondary); }
-.mission-row .val { color: var(--text-primary); font-weight: 500; }
+/* ปุ่มเม็ดยา */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--tint-soft);
+  color: var(--tint);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pill.is-fill { background: var(--tint-fill); color: #FFFFFF; }
+.pill:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ตัวปรับค่า − + */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border-radius: 9px;
+  background: var(--fill);
+}
+.stepper > button {
+  width: 40px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.stepper > button:disabled { opacity: 0.35; cursor: not-allowed; }
+.stepper > .stepper-sep { width: 1px; height: 20px; background: var(--separator); }
+.stepper > .stepper-val { min-width: 28px; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* แถบเลื่อน */
+input[type="range"].ios-range { width: 100%; accent-color: var(--tint-fill); cursor: pointer; }
+
+/* กล่องข้อความแจ้ง (callout) */
+.callout {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--fill);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--label);
+}
+.callout.is-orange { background: var(--orange-soft); }
+.callout.is-red { background: var(--red-soft); }
+.callout.is-green { background: var(--green-soft); }
+.callout.is-tint { background: var(--tint-soft); }
+.callout-title { font-size: 15px; font-weight: 600; }
+.callout.is-orange .callout-title { color: var(--orange); }
+.callout.is-red .callout-title { color: var(--red); }
+.callout.is-green .callout-title { color: var(--green); }
+.callout-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* ป้ายตัวเลขเล็ก */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: var(--red);
+  color: var(--on-red);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge.is-soft { background: var(--red-soft); color: var(--red); }
+
+/* สีตัวอักษรตามสถานะ */
+.t-green { color: var(--green); }
+.t-red { color: var(--red); }
+.t-orange { color: var(--orange); }
+.t-tint { color: var(--tint); }
+.t-label2 { color: var(--label2); }
+
+/* แถบความคืบหน้า */
+.progress { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.progress > span { display: block; height: 100%; border-radius: 3px; background: var(--green); transition: width 0.4s ease; }
+
+/* กล่องตัวเลขสรุป (tile) */
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stat-tile { padding: 10px 12px; border-radius: 14px; background: var(--tile); min-width: 0; }
+.stat-tile-label { font-size: 12px; color: var(--label2); }
+.stat-tile-value { margin-top: 2px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat-tile-value small { font-size: 13px; font-weight: 400; color: var(--label2); }
+.stat-tile-sub { font-size: 12px; color: var(--label2); }
+.stat-tile.is-green { background: var(--green-soft); }
+.stat-tile.is-green .stat-tile-value { color: var(--green); font-weight: 700; }
+
+/* แผงลอยบนแผนที่ */
+.glass {
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* การ์ด/กล่องเดิมที่ยังใช้ชื่อคลาสเก่า */
+.mission-details { background: var(--tile); border-radius: 14px; overflow: hidden; }
+.mission-row { display: flex; justify-content: space-between; min-height: 44px; align-items: center; padding: 0 14px; font-size: 15px; }
+.mission-row + .mission-row { border-top: 1px solid var(--separator); }
+.mission-row .lbl { color: var(--label2); }
+.mission-row .val { color: var(--label); font-weight: 600; }
 
 /* Map overrides */
 .leaflet-container { background: var(--bg-dark); }
@@ -682,13 +1146,12 @@ select.donaus-input option { background-color: #1a232f; color: white; }
 }
 
 .glass-card {
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-radius: 16px;
   padding: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow);
 }
 
 .glass-card-flex {
@@ -960,36 +1423,8 @@ select.donaus-input option { background-color: #1a232f; color: white; }
 }
 
 /* ==========================================================================
-   คลาสที่ JSX เรียกใช้แต่ยังไม่เคยถูกนิยาม (ทำให้ปุ่ม/แอนิเมชันบางตัวไม่แสดงผล)
+   คลาสช่วยเล็ก ๆ ที่ JSX เรียกใช้
    ========================================================================== */
-
-/* ปุ่มแบบเส้นขอบ ใช้ทั่วทั้งแอป */
-.donaus-btn.outline {
-  background-color: transparent;
-  border: 1px solid var(--panel-border);
-  color: var(--text-primary);
-}
-.donaus-btn.outline:hover {
-  background-color: rgba(255, 255, 255, 0.06);
-}
-
-.donaus-btn.secondary {
-  background-color: rgba(56, 173, 255, 0.12);
-  border-color: #38adff;
-  color: #38adff;
-}
-.donaus-btn.secondary:hover {
-  background-color: rgba(56, 173, 255, 0.22);
-}
-
-.donaus-btn.danger:hover {
-  background-color: #e02f3f;
-}
-
-.donaus-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 
 /* ไอคอนหมุนตอนกำลังโหลด (ใช้กับปุ่มสแกน WiFi / อ่านพารามิเตอร์) */
 .spin {
@@ -1001,14 +1436,8 @@ select.donaus-input option { background-color: #1a232f; color: white; }
 
 /* กล่องเนื้อหาแบบแผงในหน้าตั้งค่า */
 .donaus-panel {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--panel-border);
-  border-radius: 12px;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
+  background: var(--card);
+  border-radius: 16px;
 }
 
 /* คอนเทนเนอร์หลักของหน้า RTK และหน้าตั้งค่า */
