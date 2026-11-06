@@ -8,7 +8,7 @@ import {
   ZOOM_MIN, ZOOM_MAX, ZOOM_SNAP, ZOOM_STEPS,
   snapZoom, nextZoom, formatZoom, metersAcross, formatAcross,
 } from '../../lib/mapZoom';
-import { LocateFixed, Minus, Plus, Search, X } from 'lucide-react';
+import { LocateFixed, Minus, Plus, X } from 'lucide-react';
 import L, { warpIcon } from './icons';
 import { applyOffset, removeOffset } from '../../lib/geo';
 import { DEFAULT_CENTER } from '../../config';
@@ -121,36 +121,56 @@ export function MapZoomControl() {
   const go = (dir) => map.setZoom(nextZoom(map.getZoom(), step, dir));
   const across = formatAcross(metersAcross(zoom, map.getSize().x, map.getCenter().lat));
 
+  /**
+   * ปุ่ม + − ที่เห็นตลอด (ตามดีไซน์หน้าสถานะรถ)
+   * ใช้ก้าวเดียวกับกล่องละเอียด — CSS เป็นตัวเลือกว่าจะโชว์ในหน้าไหน
+   */
+  const quick = (
+    <div className="zoom-quick glass" onClick={(e) => e.stopPropagation()}>
+      <button type="button" aria-label="ซูมเข้า" title={`เข้าใกล้ ${step} ระดับ`} onClick={() => go(1)} disabled={zoom >= ZOOM_MAX}>
+        <Plus size={18} className="sw-2" />
+      </button>
+      <span className="zoom-quick-sep" aria-hidden="true" />
+      <button type="button" aria-label="ซูมออก" title={`ถอยออก ${step} ระดับ`} onClick={() => go(-1)} disabled={zoom <= ZOOM_MIN}>
+        <Minus size={18} className="sw-2" />
+      </button>
+    </div>
+  );
+
   if (!open) {
     return (
-      <button
-        type="button"
-        className="zoom-pill"
-        onClick={(e) => { e.stopPropagation(); toggle(); }}
-        title="ตั้งระดับซูมแบบละเอียด"
-      >
-        <Search size={12} />
-        <span>{formatZoom(zoom)}</span>
-      </button>
+      <>
+        {quick}
+        <button
+          type="button"
+          className="zoom-pill"
+          onClick={(e) => { e.stopPropagation(); toggle(); }}
+          title="ตั้งระดับซูมแบบละเอียด"
+        >
+          <span>ซูม {formatZoom(zoom)}</span>
+        </button>
+      </>
     );
   }
 
   return (
+    <>
+    {quick}
     <div className="zoom-ctrl" onClick={(e) => e.stopPropagation()}>
       <div className="zoom-ctrl-head">
         <span className="zoom-ctrl-level">ซูม {formatZoom(zoom)}</span>
         {across && <span className="zoom-ctrl-across">~{across}</span>}
-        <button type="button" className="zoom-ctrl-close" onClick={toggle} title="เก็บกล่อง">
-          <X size={12} />
+        <button type="button" className="zoom-ctrl-close" onClick={toggle} title="เก็บกล่อง" aria-label="เก็บกล่องซูม">
+          <X size={14} className="sw-2" />
         </button>
       </div>
 
       <div className="zoom-ctrl-row">
         <button
-          type="button" className="zoom-ctrl-btn" title={`ถอยออก ${step} ระดับ`}
+          type="button" className="zoom-ctrl-btn" title={`ถอยออก ${step} ระดับ`} aria-label="ซูมออก"
           onClick={() => go(-1)} disabled={zoom <= ZOOM_MIN}
         >
-          <Minus size={14} />
+          <Minus size={16} className="sw-2" />
         </button>
         <input
           type="range"
@@ -163,10 +183,10 @@ export function MapZoomControl() {
           title="เลื่อนเพื่อเลือกระดับซูม"
         />
         <button
-          type="button" className="zoom-ctrl-btn" title={`เข้าใกล้ ${step} ระดับ`}
+          type="button" className="zoom-ctrl-btn" title={`เข้าใกล้ ${step} ระดับ`} aria-label="ซูมเข้า"
           onClick={() => go(1)} disabled={zoom >= ZOOM_MAX}
         >
-          <Plus size={14} />
+          <Plus size={16} className="sw-2" />
         </button>
       </div>
 
@@ -185,6 +205,7 @@ export function MapZoomControl() {
         ))}
       </div>
     </div>
+    </>
   );
 }
 
@@ -196,14 +217,16 @@ export function CenterMapButton({ lat, lng }) {
   return (
     <div className="locate-btn-wrapper">
       <button
-        className="donaus-btn primary locate-btn"
+        type="button"
+        className="locate-btn"
         onClick={(e) => {
           e.stopPropagation();
           map.flyTo([targetLat, targetLng], 18, { animate: true, duration: 1.5 });
         }}
         title="ไปยังตำแหน่งรถ"
+        aria-label="ไปที่ตำแหน่งรถ"
       >
-        <LocateFixed className="locate-icon" size={24} />
+        <LocateFixed className="locate-icon" size={22} />
       </button>
     </div>
   );

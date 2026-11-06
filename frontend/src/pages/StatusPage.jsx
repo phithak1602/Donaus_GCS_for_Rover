@@ -3,7 +3,7 @@
 // ==========================================
 import React, { useEffect, useState } from 'react';
 import { MapContainer, Polygon, Polyline } from 'react-leaflet';
-import { Navigation, Satellite } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 
 import * as turf from '@turf/turf';
 
@@ -16,9 +16,16 @@ import { MissionPath, RoverMarker, SatelliteTiles } from '../components/map/laye
 import {
   ActiveMissionCard, ArmModeCards, ArmModeSummary, GpsCards, GpsSummary,
   LinkHealthBar, LinkHealthDot,
-  MaintenanceCard, MissionProgressBar, RefuelTimerCard,
+  MaintenanceCard, MapLayersButton, MissionProgressBar, RefuelTimerCard, ShowPathSwitch,
 } from '../components/status/StatusOverlays';
 import StatusColumn from '../components/status/StatusColumn';
+
+/** แท็บข้อมูลในแผงซ้าย */
+const STATUS_TABS = [
+  { id: 'mission', label: 'ภารกิจ' },
+  { id: 'gps', label: 'GPS' },
+  { id: 'care', label: 'ดูแลรักษา' },
+];
 
 /** คำนวณพื้นที่ของ polygon (ตร.ม.) */
 function polygonArea(poly) {
@@ -34,8 +41,10 @@ function polygonArea(poly) {
   }
 }
 
-export function StatusPage({ telemetry, pathHistory, mapOffset, board }) {
+export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkConnected = false, onOpenConnection = null }) {
   const [showWaypoints, setShowWaypoints] = useState(true);
+  // แท็บที่เปิดอยู่ในแผงข้อมูล (การแสดงผลอย่างเดียว)
+  const [statusTab, setStatusTab] = useState('mission');
   const [refuelTimer, setRefuelTimer] = useState(2400); // 40 นาที
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
@@ -98,9 +107,15 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board }) {
     }
   };
 
+  // บรรทัดรองใต้หัวแผง — สถานะการเชื่อมต่อและความสดของข้อมูล
+  const age = Number(telemetry.heartbeatAge);
+  const subtitle = pixhawkConnected
+    ? `เชื่อมต่อแล้ว · อัปเดตล่าสุด ${Number.isFinite(age) ? (age < 2 ? 'เมื่อสักครู่' : `${age.toFixed(0)} วิ.ที่แล้ว`) : '—'}`
+    : 'ยังไม่ได้เชื่อมต่อบอร์ด · อัปเดตล่าสุด —';
+
   return (
-    <div className="donaus-content" style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
+    <div className="donaus-content status-page">
+      <div className="status-map">
         {/* ซูมละเอียดเหมือนหน้าวางแผน — ดูตำแหน่งรถใกล้ ๆ ได้โดยภาพไม่กระโดด */}
         <MapContainer
           key="status-map"
@@ -123,9 +138,9 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board }) {
 
           {showWaypoints && (
             <>
-              <MissionPath waypoints={active.waypoints} currentOffset={currentOffset} color="var(--accent-green)" markerLimit={200} />
+              <MissionPath waypoints={active.waypoints} currentOffset={currentOffset} color="var(--map-green)" markerLimit={200} />
               {active.savedPolygon.length > 0 && (
-                <Polygon positions={applyOffset(active.savedPolygon, currentOffset)} color="var(--accent-green)" fillOpacity={0.1} weight={3} interactive={false} />
+                <Polygon positions={applyOffset(active.savedPolygon, currentOffset)} color="var(--map-green)" fillOpacity={0.1} weight={3} interactive={false} />
               )}
               {active.obstacles.map((obs, idx) => (
                 <Polygon
@@ -143,7 +158,7 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board }) {
 
           {/* ร่องรอยที่รถวิ่งผ่านจริง */}
           {pathHistory.length > 1 && (
-            <Polyline positions={applyOffset(pathHistory, currentOffset)} color="var(--accent-yellow)" weight={4} opacity={0.8} interactive={false} />
+            <Polyline positions={applyOffset(pathHistory, currentOffset)} color="var(--map-yellow)" weight={4} opacity={0.8} interactive={false} />
           )}
 
           {/* ตัวรถ + เส้นชี้ทิศทางหน้ารถ
@@ -152,52 +167,100 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board }) {
         </MapContainer>
       </div>
 
-      <div className="status-overlay-left">
-        <StatusColumn
-          title="สถานะรถ"
-          icon={<Navigation size={14} />}
-          side="left"
-          storageKey="statusPanelLeft"
-          summary={(
-            <>
-              <LinkHealthDot telemetry={telemetry} />
-              <ArmModeSummary telemetry={telemetry} />
-            </>
-          )}
-        >
+      {/* มือถือ: โลโก้กับปุ่มสถานะการเชื่อมต่อลอยบนแผนที่ (แถบบนซ่อนอยู่) */}
+      <div className="status-phone-top">
+        <div className="logo-pill glass" aria-label="donaus">
+          <span>don</span><span className="app-logo-a">a</span><span>us</span>
+        </div>
+        {onOpenConnection && (
+          <button
+            type="button"
+            className={`conn-btn is-glass ${pixhawkConnected ? 'is-online' : 'is-offline'}`}
+            onClick={onOpenConnection}
+            aria-haspopup="dialog"
+          >
+            <span className="conn-dot" aria-hidden="true" />
+            <span>{pixhawkConnected ? 'ออนไลน์' : 'ออฟไลน์'}</span>
+            <ChevronDown size={14} className="sw-2" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      <StatusColumn
+        title="สถานะรถตัดหญ้า"
+        label="ข้อมูลรถ"
+        subtitle={subtitle}
+        storageKey="statusPanelLeft"
+        summary={(
+          <>
+            <LinkHealthDot telemetry={telemetry} />
+            <ArmModeSummary telemetry={telemetry} />
+            <GpsSummary telemetry={telemetry} />
+          </>
+        )}
+      >
+        <div className="status-fixed">
           {/* ต้องอยู่บนสุด — เป็นเรื่องที่ต้องรู้ก่อนดูอย่างอื่นทั้งหมด */}
           <LinkHealthBar telemetry={telemetry} />
           <ArmModeCards telemetry={telemetry} />
-          <RefuelTimerCard
-            refuelTimer={refuelTimer}
-            setRefuelTimer={setRefuelTimer}
-            isTimerRunning={isTimerRunning}
-            setIsTimerRunning={setIsTimerRunning}
-            telemetry={telemetry}
-          />
-          <MaintenanceCard telemetry={telemetry} onReset={handleResetStats} />
-        </StatusColumn>
-      </div>
 
-      <div className="status-overlay-right">
-        <StatusColumn
-          title="ตำแหน่งและภารกิจ"
-          icon={<Satellite size={14} />}
-          side="right"
-          storageKey="statusPanelRight"
-          summary={<GpsSummary telemetry={telemetry} />}
-        >
-          <GpsCards telemetry={telemetry} showWaypoints={showWaypoints} setShowWaypoints={setShowWaypoints} />
-          <ActiveMissionCard
-            waypointCount={active.waypoints.length}
-            missionStats={active.stats}
-            points={active.waypoints}
-            board={board}
-          />
-        </StatusColumn>
-      </div>
+          <div className="seg status-tabs" role="tablist" aria-label="หมวดข้อมูล">
+            {STATUS_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`status-tab-${t.id}`}
+                aria-selected={statusTab === t.id}
+                aria-controls={`status-pane-${t.id}`}
+                className={statusTab === t.id ? 'is-on' : ''}
+                onClick={() => setStatusTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ทุกแท็บวาดค้างไว้ ซ่อนเฉพาะที่ไม่ได้เลือก */}
+        <div className="status-scroll">
+          <div id="status-pane-mission" role="tabpanel" aria-labelledby="status-tab-mission" hidden={statusTab !== 'mission'}>
+            <ActiveMissionCard
+              waypointCount={active.waypoints.length}
+              missionStats={active.stats}
+              points={active.waypoints}
+              board={board}
+            />
+            {active.waypoints.length === 0 && (
+              <div className="ios-group">
+                <div className="ios-row t-label2">ยังไม่มีภารกิจที่ใช้งานอยู่ในรถ</div>
+              </div>
+            )}
+            <div className="ios-group status-path-switch">
+              <ShowPathSwitch showWaypoints={showWaypoints} setShowWaypoints={setShowWaypoints} />
+            </div>
+          </div>
+
+          <div id="status-pane-gps" role="tabpanel" aria-labelledby="status-tab-gps" hidden={statusTab !== 'gps'}>
+            <GpsCards telemetry={telemetry} />
+          </div>
+
+          <div id="status-pane-care" role="tabpanel" aria-labelledby="status-tab-care" hidden={statusTab !== 'care'}>
+            <RefuelTimerCard
+              refuelTimer={refuelTimer}
+              setRefuelTimer={setRefuelTimer}
+              isTimerRunning={isTimerRunning}
+              setIsTimerRunning={setIsTimerRunning}
+              telemetry={telemetry}
+            />
+            <MaintenanceCard telemetry={telemetry} onReset={handleResetStats} />
+          </div>
+        </div>
+      </StatusColumn>
 
       <MissionProgressBar telemetry={telemetry} />
+
+      <MapLayersButton showWaypoints={showWaypoints} setShowWaypoints={setShowWaypoints} />
     </div>
   );
 }

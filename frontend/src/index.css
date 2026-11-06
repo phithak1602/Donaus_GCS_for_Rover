@@ -898,6 +898,13 @@ input[type="range"].ios-range { width: 100%; accent-color: var(--tint-fill); cur
 .stat-tile.is-green .stat-tile-value { color: var(--green); font-weight: 700; }
 
 /* แผงลอยบนแผนที่ */
+.glass-card {
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
 .glass {
   background: var(--glass);
   box-shadow: var(--shadow);
@@ -929,72 +936,6 @@ input[type="range"].ios-range { width: 100%; accent-color: var(--tint-fill); cur
   pointer-events: none; margin-left: -5px; margin-top: -10px;
 }
 
-/* =========================================
-   Status Dashboard
-========================================= */
-.status-dashboard-container { display: flex; height: 100%; gap: 16px; padding: 16px; overflow: hidden; }
-.status-map-side {
-  flex: 2; background: var(--panel-bg); border-radius: 12px; border: 1px solid var(--panel-border);
-  overflow: hidden; position: relative; box-shadow: 0 4px 20px rgba(0,0,0,0.2); z-index: 1;
-}
-.status-data-side { flex: 1; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; }
-
-/* Status Cards (HUD Style) */
-.hud-grid {
-  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
-}
-.hud-box {
-  background: rgba(30, 40, 50, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 8px;
-  padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; position: relative; overflow: hidden;
-}
-.hud-box::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
-  background: var(--panel-border);
-}
-.hud-box.warning::before { background: var(--accent-yellow); opacity: 0.6; }
-.hud-box.danger::before { background: var(--accent-red); opacity: 0.6; }
-.hud-box.blue::before { background: #38adff; opacity: 0.6; }
-
-.hud-box.span-2 {
-  grid-column: span 2; flex-direction: row; justify-content: space-between; text-align: left;
-}
-
-.hud-icon { margin-bottom: 6px; display: flex; align-items: center; justify-content: center; }
-.hud-box.span-2 .hud-icon { margin-bottom: 0; margin-right: 12px; }
-
-.hud-label { font-size: 0.65rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
-.hud-value { font-size: 1.2rem; font-weight: 700; color: var(--text-primary); font-family: 'Outfit', sans-serif; line-height: 1; }
-.hud-box.span-2 .hud-value { font-size: 1.4rem; }
-.hud-unit { font-size: 0.75rem; color: var(--text-secondary); font-weight: 400; margin-left: 2px; }
-
-/* Progress Bar */
-.battery-hud-bar {
-  flex: 1; height: 8px; background: rgba(0,0,0,0.5); border-radius: 4px;
-  margin: 0 16px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);
-}
-.battery-hud-fill { height: 100%; border-radius: 4px; transition: width 0.3s ease; }
-
-/* Quick Controls */
-.hud-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: auto; padding-top: 12px; }
-.hud-btn {
-  border-radius: 8px;
-  padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px;
-  font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: 1px solid transparent;
-}
-.hud-btn.play { background: rgba(0, 214, 95, 0.15); color: var(--accent-green); border-color: rgba(0, 214, 95, 0.3); }
-.hud-btn.play:hover { background: rgba(0, 214, 95, 0.25); transform: translateY(-2px); }
-
-.hud-btn.pause { background: rgba(255, 184, 0, 0.15); color: var(--accent-yellow); border-color: rgba(255, 184, 0, 0.3); }
-.hud-btn.pause:hover { background: rgba(255, 184, 0, 0.25); transform: translateY(-2px); }
-
-.hud-btn.stop { background: rgba(255, 71, 87, 0.15); color: var(--accent-red); border-color: rgba(255, 71, 87, 0.3); }
-.hud-btn.stop:hover { background: rgba(255, 71, 87, 0.25); transform: translateY(-2px); }
-
-.hud-btn.rtl { background: rgba(56, 173, 255, 0.15); color: #38adff; border-color: rgba(56, 173, 255, 0.3); }
-.hud-btn.rtl:hover { background: rgba(56, 173, 255, 0.25); transform: translateY(-2px); }
-
 /* Settings Layout Responsive */
 .settings-container { display: flex; height: 100%; overflow: hidden; }
 .settings-sidebar { width: 250px; background: var(--panel-bg); border-right: 1px solid var(--panel-border); display: flex; flex-direction: column; padding: 16px 0; flex-shrink: 0; overflow-y: auto; }
@@ -1012,9 +953,6 @@ input[type="range"].ios-range { width: 100%; accent-color: var(--tint-fill); cur
 .responsive-grid-sm { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; }
 
 @media (max-width: 1024px) {
-  .status-dashboard-container { flex-direction: column; height: auto; overflow: visible; padding-bottom: 60px; }
-  .status-map-side { flex: none; height: var(--map-vh, 40dvh); min-height: 20dvh; max-height: 80dvh; }
-  .donaus-app { flex-direction: column; }
   
   .settings-container { flex-direction: column; height: 100%; overflow: hidden; }
   .settings-sidebar { 
@@ -1051,311 +989,6 @@ input[type="range"].ios-range { width: 100%; accent-color: var(--tint-fill); cur
 }
 
 
-/* --- Rover Status Glassmorphism Overlays --- */
-.status-overlay-left {
-  position: absolute;
-  top: 20px;
-  left: 20px;
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.status-overlay-right {
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* --- คอลัมน์สถานะที่พับเก็บได้ --- */
-
-/*
- * กล่องคลุมต้องไม่กินคลิกแทนแผนที่
- *
- * การย่อด้วย transform: scale ไม่ได้ลดขนาด "กล่อง" จริง กล่องจึงยังกว้าง
- * เท่าเดิมและกินคลิกทับแผนที่เป็นบริเวณกว้างทั้งที่มองไม่เห็นอะไรตรงนั้น
- * ปิดการรับคลิกที่กล่องคลุม แล้วเปิดคืนเฉพาะตัวที่ต้องกดจริง
- */
-.status-overlay-left,
-.status-overlay-right {
-  pointer-events: none;
-}
-
-.status-overlay-left .glass-card,
-.status-overlay-right .glass-card,
-.status-column-head {
-  pointer-events: auto;
-}
-
-.status-column {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: min(340px, calc(100vw - 40px));
-}
-
-.status-column-right {
-  align-items: flex-end;
-}
-
-/* หัวแถบที่กดเพื่อพับ/กาง */
-.status-column-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: auto;
-  align-self: flex-start;
-  padding: 7px 10px 7px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.82);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 0.74rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
-  /* กันตัวหนังสือถูกลากเลือกตอนกดรัว ๆ บนมือถือ */
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.status-column-right .status-column-head {
-  align-self: flex-end;
-}
-
-.status-column-head:hover {
-  background: rgba(30, 41, 59, 0.92);
-  border-color: rgba(255, 255, 255, 0.28);
-}
-
-.status-column-head:active {
-  transform: translateY(1px);
-}
-
-.status-column-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-/* ตอนพับแล้ว ชื่อแถบไม่สำคัญเท่าค่าที่สรุปไว้ — ซ่อนชื่อบนจอแคบ */
-.status-column-summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-.status-chip {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  font-size: 0.7rem;
-  font-weight: 700;
-  white-space: nowrap;
-  color: var(--text-primary);
-}
-
-.status-column-chevron {
-  flex-shrink: 0;
-  color: var(--text-secondary);
-  transition: transform 0.22s ease;
-}
-
-.status-column-chevron.is-open {
-  transform: rotate(180deg);
-}
-
-/* ตัวเนื้อหา — ย่อ/ขยายแบบนุ่ม ๆ */
-.status-column-body {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows 0.26s ease, opacity 0.2s ease;
-  opacity: 1;
-}
-
-.status-column-body.is-collapsed {
-  grid-template-rows: 0fr;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.status-column-stack {
-  overflow: hidden;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.status-overlay-bottom {
-  position: absolute;
-  bottom: 30px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
-  width: 90%;
-  max-width: 600px;
-}
-
-.glass-card {
-  background: var(--glass);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  border-radius: 16px;
-  padding: 16px;
-  box-shadow: var(--shadow);
-}
-
-.glass-card-flex {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-/* --- Mobile Responsiveness for Rover Status Overlays --- */
-@media (max-width: 768px) {
-  /*
-   * ย่อขนาดที่ "เนื้อหา" ไม่ใช่ที่ทั้งคอลัมน์
-   *
-   * เดิมย่อทั้งคอลัมน์ด้วย transform: scale(0.65) ปุ่มพับที่อยู่ในนั้นจึงถูกย่อ
-   * ตามไปด้วย เหลือขนาดกดจริงไม่ถึง 30 px ซึ่งเล็กเกินกว่าจะกดโดนบนมือถือ
-   * ย้ายการย่อไปไว้ที่กองการ์ดแทน ปุ่มพับจึงคงขนาดกดได้เต็ม
-   */
-  .status-overlay-left {
-    top: 5px;
-    left: 5px;
-    gap: 4px;
-  }
-
-  .status-overlay-right {
-    top: 5px;
-    right: 5px;
-    gap: 4px;
-  }
-
-  .status-column-stack {
-    transform: scale(0.68);
-    transform-origin: top left;
-  }
-
-  .status-column-right .status-column-stack {
-    transform-origin: top right;
-  }
-
-  /*
-   * กว้าง 68vw แล้วย่อ 0.68 = เห็นจริงราว 46vw
-   * สองคอลัมน์รวมกันจึงพอดีจอ ไม่ทับกันตอนกางพร้อมกัน
-   */
-  .status-column {
-    max-width: 68vw;
-    width: 68vw;
-  }
-
-  .status-column-stack {
-    width: 100%;
-  }
-
-  /*
-   * ตอนพับ ให้ป้ายสองอันอยู่ซ้าย-ขวาในแถวเดียวกัน
-   *
-   * เดิมป้ายฝั่งขวาถูกดันลงแถวล่าง เพราะป้ายเต็มรูปแบบสองอันรวมกันกว้าง
-   * ราว 510 px ซึ่งเกินจอ 390 px  ผลคือป้ายสองอันเหลื่อมกันดูไม่เรียบร้อย
-   *
-   * แก้โดยตัด "แถบสรุป" ออกตอนพับบนจอแคบ เหลือแค่ไอคอนกับชื่อ
-   * ป้ายเหลือกว้างราว 120 px ต่ออัน สองอันจึงพอดีจอสบาย ๆ
-   * (รายละเอียดยังดูได้ครบเมื่อกางออก ซึ่งเป็นตอนที่ผู้ใช้ต้องการดูจริง ๆ)
-   */
-  .status-column.is-collapsed {
-    width: auto;
-    max-width: 46vw;
-  }
-
-  .status-column.is-collapsed .status-column-summary {
-    display: none;
-  }
-
-  .status-column.is-collapsed .status-column-head {
-    padding: 6px 8px 6px 10px;
-    font-size: 0.7rem;
-    gap: 6px;
-  }
-
-  .status-column-head {
-    max-width: 100%;
-  }
-
-  .status-column-head {
-    padding: 8px 10px 8px 12px;
-    font-size: 0.7rem;
-  }
-
-  /* จอแคบ พื้นที่มีค่ากว่าชื่อแถบ — โชว์แต่ไอคอนกับค่าที่สรุปไว้ */
-  /*
-   * ตอนพับให้เห็นชื่อป้าย ไม่ใช่ไอคอนล้วน
-   *
-   * เดิมซ่อนชื่อเพราะป้ายต้องแสดงแถบสรุปด้วยแล้วกว้างเกินจอ
-   * ตอนนี้ตัดแถบสรุปออกไปแล้ว จึงมีที่พอให้ชื่อ ซึ่งจำเป็นกว่า —
-   * ไอคอนล้วนไม่บอกว่ากดแล้วจะเจออะไร
-   */
-  .status-column-head.is-collapsed .status-column-title span {
-    display: inline;
-    font-size: 0.68rem;
-  }
-
-  .status-chip {
-    font-size: 0.66rem;
-    padding: 2px 6px;
-  }
-  
-  .status-overlay-bottom {
-    bottom: 50px;
-    width: 95%;
-    transform: translateX(-50%) scale(0.75);
-    transform-origin: bottom center;
-  }
-
-  .glass-card {
-    padding: 6px 10px;
-    border-radius: 8px;
-    background: rgba(15, 23, 42, 0.6); /* Make it slightly more transparent */
-  }
-  
-  .glass-card-flex {
-    gap: 6px;
-  }
-
-  .glass-card-flex svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .mobile-text-small {
-    font-size: 0.65rem !important;
-  }
-
-  .mobile-text-value {
-    font-size: 1rem !important;
-  }
-  
-  .mobile-only-br {
-    display: none;
-  }
-}
-/* --- Planner Glassmorphism Overlay --- */
 .planner-overlay-panel {
   position: absolute;
   top: 20px;
@@ -1442,7 +1075,9 @@ input[type="range"].ios-range { width: 100%; accent-color: var(--tint-fill); cur
      but we can hide it if we want, or leave it. */
 }
 
-/* Locate Button Responsive */
+/* ==========================================================================
+   ปุ่มลอยบนแผนที่: ไปตำแหน่งรถ (ล่างซ้ายเป็นค่าหลัก — หน้าวางแผน)
+   ========================================================================== */
 .locate-btn-wrapper {
   position: absolute;
   bottom: 24px;
@@ -1451,43 +1086,276 @@ input[type="range"].ios-range { width: 100%; accent-color: var(--tint-fill); cur
   z-index: 1000;
 }
 .locate-btn {
-  padding: 12px !important;
-  border-radius: 50% !important;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.5) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--tint-fill);
+  color: #FFFFFF;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.locate-icon {
-  width: 24px;
+.locate-btn:active { opacity: 0.8; }
+.locate-btn:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+.locate-icon { width: 22px; height: 22px; }
+
+/* ปุ่มลอยเหลี่ยมมน (ชั้นแผนที่ ฯลฯ) */
+.map-fab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: var(--label);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.map-fab:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+
+/* เมนูชั้นแผนที่ (หน้าสถานะ) */
+.map-layers { position: absolute; top: 16px; right: 16px; z-index: 1001; }
+.map-layers-pop {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  width: 280px;
+  padding: 12px;
+  border-radius: 16px;
+}
+.map-layers-title { margin: 0 4px 8px; font-size: 13px; color: var(--label2); }
+
+/* ==========================================================================
+   หน้า "สถานะรถ"
+   แท็บเล็ต: แผนที่เต็มจอ · แผงลอยซ้าย 352px · แถบ Waypoint/ระยะ/ETA ลอยล่าง
+            · ชั้นแผนที่ขวาบน · ซูมกับปุ่มไปตำแหน่งรถขวาล่าง
+   ========================================================================== */
+.status-page { overflow: hidden; }
+.status-map { position: absolute; inset: 0; z-index: 0; }
+
+/* ปุ่มตำแหน่งรถกับซูมย้ายไปขวาล่าง เพราะแผงซ้ายสูงเต็มแผนที่ */
+.status-page .locate-btn-wrapper { left: auto; right: 16px; bottom: 16px; }
+.status-page .zoom-pill { left: auto; right: 16px; bottom: 74px; margin-bottom: 0; min-width: 48px; justify-content: center; }
+/* กล่องซูมละเอียดเปิดข้างปุ่ม + − ไม่ทับแถบ Waypoint/ETA */
+.status-page .zoom-ctrl { left: auto; right: 72px; bottom: 110px; }
+.status-page .zoom-quick { display: flex; right: 16px; bottom: 110px; }
+
+.status-panel {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 16px;
+  z-index: 1000;
+  width: 352px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.status-panel.is-collapsed { bottom: auto; }
+.status-grabber { display: none; }
+.status-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 18px 16px 12px 18px;
+}
+.status-panel-titles { min-width: 0; }
+.status-panel-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.25; }
+.status-panel-sub { margin: 2px 0 0; font-size: 13px; color: var(--label2); }
+.status-panel-toggle { margin-top: 1px; }
+.status-panel-chevron { transition: transform 0.2s ease; }
+.status-panel-chevron.is-open { transform: rotate(180deg); }
+.status-panel-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 18px 16px; }
+.status-chip {
+  display: inline-flex;
+  align-items: center;
   height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  background: var(--fill);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status-panel-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.status-panel-body[hidden] { display: none; }
+.status-fixed { flex: none; padding: 0 14px; }
+.status-link-alert { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+.status-tabs { margin: 14px 0 10px; }
+.status-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 14px 16px; }
+.status-scroll > [role="tabpanel"] > .ios-caption:first-child { margin-top: 2px; }
+
+/* กล่อง 2×2 */
+.status-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.status-tile { min-width: 0; padding: 12px 14px; border-radius: 14px; background: var(--tile); }
+.status-tile-label { font-size: 12px; color: var(--label2); }
+.status-tile-value { margin-top: 2px; font-size: 18px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.status-tile-sub { font-size: 12px; color: var(--label2); }
+.status-tile-line { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; min-width: 0; }
+.status-tile-line .status-tile-value { margin-top: 0; }
+.status-tile-unit { font-size: 13px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* แท็บภารกิจ */
+.status-eta-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--green-soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+.status-eta-value { font-size: 22px; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; }
+.status-path-switch { margin-top: 12px; }
+.status-coord { font-size: 14px; text-align: right; }
+
+/* แท็บดูแลรักษา */
+.status-timer { padding: 16px; border-radius: 14px; background: var(--tile); }
+.status-timer-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.status-timer-title { font-size: 15px; font-weight: 600; }
+.status-timer-time { font-size: 34px; font-weight: 600; letter-spacing: -0.5px; line-height: 1.1; }
+.status-timer-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.status-timer-btns .btn { padding: 0 8px; }
+.status-timer-note { margin-top: 8px; font-size: 12px; text-align: center; }
+#maintenance-card .ios-caption { margin-top: 16px; }
+.status-care-progress { padding: 12px 14px; }
+.status-care-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; margin-bottom: 8px; }
+.status-care-due { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; font-weight: 600; }
+
+/* แถบ Waypoint / ระยะที่เหลือ / ETA */
+.status-overlay-bottom {
+  position: absolute;
+  left: 384px;
+  right: 84px;
+  bottom: 16px;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.status-progress {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  max-width: 560px;
+  padding: 12px 8px;
+  border-radius: 18px;
+  pointer-events: auto;
+}
+.status-progress-item { min-width: 0; padding: 0 14px; }
+.status-progress-item + .status-progress-item { border-left: 1px solid var(--separator); }
+.status-progress-label { font-size: 12px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-progress-value { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-progress-value small { font-size: 14px; font-weight: 400; color: var(--label2); }
+.status-progress-label .lbl-short { display: none; }
+@media (max-width: 1023px) {
+  .status-progress-label .lbl-long { display: none; }
+  .status-progress-label .lbl-short { display: inline; }
 }
 
-@media (max-width: 1024px) {
-  .locate-btn-wrapper {
-    bottom: 20px;
-    right: auto;
-    left: 20px;
-    z-index: 9999;
-  }
-  .locate-btn {
-    padding: 10px !important;
-  }
+.status-phone-top { display: none; }
+.logo-pill {
+  display: inline-flex;
+  align-items: baseline;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 36px;
+  color: var(--label);
 }
 
-@media (max-width: 768px) {
-  .locate-btn-wrapper {
-    bottom: 12px;
-    right: auto;
+/* ---------- มือถือ (< 768px): แผนที่ด้านบน + bottom sheet ---------- */
+@media (max-width: 767px) {
+  .status-page { --status-map-h: clamp(220px, 40dvh, 360px); }
+  .status-map { bottom: auto; height: var(--status-map-h); }
+
+  .status-phone-top {
+    position: absolute;
+    top: 12px;
     left: 12px;
-    z-index: 9999;
+    right: 12px;
+    z-index: 1001;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
   }
-  .locate-btn {
-    padding: 8px !important;
-  }
-  .locate-icon {
-    width: 20px !important;
-    height: 20px !important;
-  }
-}
+  .status-phone-top > * { pointer-events: auto; }
 
+  .status-page .locate-btn-wrapper { right: 12px; bottom: 100px; }
+  .status-page .locate-btn { width: 44px; height: 44px; border-radius: 22px; }
+  .status-page .locate-icon { width: 20px; height: 20px; }
+  .status-page .zoom-pill { right: 64px; bottom: 109px; min-width: 0; }
+  .status-page .zoom-ctrl { right: auto; left: 12px; bottom: 100px; }
+  .status-page .zoom-quick { display: none; }
+  .map-layers { display: none; }
+
+  .status-overlay-bottom {
+    left: 12px;
+    right: 12px;
+    bottom: auto;
+    top: calc(var(--status-map-h) - 88px);
+  }
+  .status-progress { max-width: none; padding: 8px 4px; border-radius: 16px; }
+  .status-progress-item { padding: 0 10px; }
+  .status-progress-label { font-size: 11px; }
+  .status-progress-value { font-size: 17px; }
+  .status-progress-value small { font-size: 13px; }
+
+  .status-panel {
+    --tile: var(--sheet-tile);
+    top: calc(var(--status-map-h) - 22px);
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    border-radius: 20px 20px 0 0;
+    background: var(--sheet-bg);
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.12);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .status-panel.is-collapsed { top: auto; }
+  .status-grabber {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: none;
+    width: 100%;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .status-grabber > span { width: 36px; height: 5px; border-radius: 3px; background: var(--grabber); }
+  .status-panel-head { padding: 4px 16px 10px; }
+  .status-panel-sub { display: none; }
+  .status-panel-toggle { display: none; }
+  .status-panel-summary { padding: 0 16px 14px; }
+  /* ทั้งแผ่นเลื่อนพร้อมกัน (กล่อง + แท็บ + เนื้อหา) */
+  .status-panel-body { overflow-y: auto; display: block; padding: 0 16px 16px; }
+  .status-fixed, .status-scroll { padding: 0; overflow: visible; }
+  .status-tile { padding: 10px 12px; }
+  .status-tile-value { font-size: 17px; }
+  .status-timer { padding: 14px; }
+  .status-timer-time { font-size: 30px; }
+}
 /* ==========================================================================
    คลาสช่วยเล็ก ๆ ที่ JSX เรียกใช้
    ========================================================================== */
@@ -1852,9 +1720,10 @@ input[type="range"].ios-range { width: 100%; accent-color: var(--tint-fill); cur
    ปุ่มซูมแบบละเอียด
    ==========================================
    อยู่ขวาของปุ่ม "ไปยังตำแหน่งรถ" มุมล่างซ้าย และเก็บได้
+   (หน้าสถานะรถย้ายไปขวาล่างตามดีไซน์ — ดูกฎ .status-page)
 
-   ทำไมเป็นกล่องเล็กที่เก็บได้
-   -------------------------
+   ทำไมเป็นเม็ดเล็กที่กางได้
+   ------------------------
    ส่วนใหญ่หมุนลูกกลิ้งก็พอ (ละเอียดขึ้น 3 เท่าแล้ว) กล่องนี้มีไว้ตอนต้องการ
    ระดับเป๊ะ ๆ เท่านั้น กางค้างไว้ตลอดมีแต่บังแผนที่ จึงเก็บเป็นเม็ดเล็ก ๆ
    ที่บอกระดับซูมปัจจุบันไว้ก่อน แล้วกดกางเมื่อจะใช้ */
@@ -1871,89 +1740,111 @@ input[type="range"].ios-range { width: 100%; accent-color: var(--tint-fill); cur
   align-items: center;
   gap: 4px;
   height: 26px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 0.66rem;
+  /* ให้กึ่งกลางอยู่แนวเดียวกับปุ่มตำแหน่งรถ (สูง 48px) */
+  margin-bottom: 11px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--glass);
+  color: var(--label2);
+  font: inherit;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-  background: rgba(18, 20, 24, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
   cursor: pointer;
-  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-tap-highlight-color: transparent;
 }
-.zoom-pill:hover { color: var(--text-primary); background: rgba(18, 20, 24, 0.85); }
+.zoom-pill:hover { color: var(--label); }
+.zoom-pill:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
 .zoom-ctrl {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 7px 9px;
-  border-radius: 10px;
-  background: rgba(18, 20, 24, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(4px);
+  gap: 8px;
+  width: 252px;
+  padding: 10px 12px 12px;
+  border-radius: 16px;
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
   user-select: none;
 }
-.zoom-ctrl-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.66rem;
-}
-.zoom-ctrl-level { font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.zoom-ctrl-across { color: var(--text-secondary); flex: 1; }
+.zoom-ctrl-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.zoom-ctrl-level { font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; }
+.zoom-ctrl-across { flex: 1; color: var(--label2); }
 .zoom-ctrl-close {
   display: inline-flex;
-  padding: 2px;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text-secondary);
+  border-radius: 14px;
+  background: var(--fill);
+  color: var(--label2);
   cursor: pointer;
 }
-.zoom-ctrl-close:hover { background: rgba(255, 255, 255, 0.12); color: var(--text-primary); }
-.zoom-ctrl-row { display: flex; align-items: center; gap: 5px; }
+.zoom-ctrl-row { display: flex; align-items: center; gap: 8px; }
 .zoom-ctrl-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-primary);
+  flex: none;
+  width: 40px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--fill);
+  color: var(--label);
   cursor: pointer;
 }
-.zoom-ctrl-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
 .zoom-ctrl-btn:disabled { opacity: 0.35; cursor: default; }
-.zoom-ctrl-slider { width: 104px; accent-color: var(--accent-green); }
-.zoom-ctrl-steps { display: flex; align-items: center; gap: 3px; }
-.zoom-ctrl-label { font-size: 0.6rem; color: var(--text-secondary); margin-right: 2px; }
+.zoom-ctrl-slider { flex: 1 1 auto; min-width: 0; accent-color: var(--tint-fill); }
+.zoom-ctrl-steps { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 9px; background: var(--fill); }
+.zoom-ctrl-label { padding: 0 6px; font-size: 12px; color: var(--label2); }
 .zoom-ctrl-step {
-  flex: 1;
-  padding: 2px 0;
-  font-size: 0.6rem;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  flex: 1 1 0;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--label);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
-.zoom-ctrl-step.is-on {
-  background: var(--accent-green);
-  border-color: var(--accent-green);
-  color: #06210f;
-  font-weight: 700;
-}
+.zoom-ctrl-step.is-on { background: var(--seg-on); box-shadow: var(--shadow-sm); font-weight: 600; }
 
-@media (max-width: 900px) {
-  .zoom-pill,
-  .zoom-ctrl { bottom: 20px; left: 78px; }
-  .zoom-ctrl { padding: 6px 8px; }
-  .zoom-ctrl-slider { width: 88px; }
+/* ปุ่ม + − ที่เห็นตลอด — ใช้เฉพาะหน้าสถานะรถตามดีไซน์ หน้าอื่นซ่อนไว้ */
+.zoom-quick {
+  position: absolute;
+  z-index: 1000;
+  display: none;
+  flex-direction: column;
+  width: 44px;
+  border-radius: 12px;
+  overflow: hidden;
 }
+.zoom-quick > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  cursor: pointer;
+}
+.zoom-quick > button:disabled { opacity: 0.35; cursor: default; }
+.zoom-quick-sep { height: 1px; background: var(--separator); }
 
 /* ==========================================
    ปุ่ม ! คำอธิบาย

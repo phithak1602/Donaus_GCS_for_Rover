@@ -1,10 +1,13 @@
 // ==========================================
-// การ์ดข้อมูลลอยเหนือแผนที่ในหน้า "สถานะรถ"
+// ข้อมูลรถในหน้า "สถานะรถ" — แผงลอยซ้าย (แท็บเล็ต) / bottom sheet (มือถือ)
 // ==========================================
+//
+// หน้าตาตามดีไซน์ iOS (docs/design-reference/Main.dc.html, PStatus.dc.html)
+//   · กล่อง 2×2: การขับเคลื่อน · โหมด · ทิศหน้ารถ · ความเร็ว
+//   · แท็บ ภารกิจ / GPS / ดูแลรักษา
+//   · แถบ Waypoint / ระยะที่เหลือ / ETA ลอยล่างแผนที่
 import React from 'react';
-import {
-  Activity, AlertTriangle, CheckCircle, Clock, Map as MapIcon, Radio, RefreshCw, Settings,
-} from 'lucide-react';
+import { AlertTriangle, Layers, RefreshCw } from 'lucide-react';
 
 import { estimateMissionTime, formatApprox, formatDuration } from '../../lib/missionTime';
 
@@ -15,6 +18,15 @@ const pad2 = (n) => n.toString().padStart(2, '0');
 /** ชื่อทิศทางแบบ 8 ทิศ จากองศา */
 const COMPASS = ['เหนือ', 'ตอน.เฉียงเหนือ', 'ตะวันออก', 'ตอน.เฉียงใต้', 'ใต้', 'ตต.เฉียงใต้', 'ตะวันตก', 'ตต.เฉียงเหนือ'];
 const headingName = (deg) => COMPASS[Math.round(((deg || 0) % 360) / 45) % 8];
+
+/** คำอธิบายสั้น ๆ ของโหมด — โชว์ใต้ชื่อโหมดในกล่อง */
+const MODE_HINT = {
+  AUTO: 'วิ่งตามภารกิจ',
+  MANUAL: 'ควบคุมด้วยรีโมท',
+  HOLD: 'หยุดรอคำสั่ง',
+  RTL: 'กลับจุดเริ่มต้น',
+  GUIDED: 'รับคำสั่งจากภาคพื้น',
+};
 
 /**
  * เตือนเมื่อลิงก์มีปัญหา — ต้องเห็นตลอดเวลา ไม่ใช่ซ่อนในแผงที่พับอยู่
@@ -54,15 +66,8 @@ export function LinkHealthBar({ telemetry }) {
   if (!items.length) return null;
 
   return (
-    <div
-      style={{
-        display: 'flex', alignItems: 'flex-start', gap: 8,
-        background: 'rgba(255,64,64,0.14)', border: '1px solid var(--accent-red)',
-        borderRadius: 10, padding: '8px 10px', marginBottom: 10,
-        fontSize: '0.7rem', lineHeight: 1.6, color: 'var(--text-primary)',
-      }}
-    >
-      <AlertTriangle size={14} color="var(--accent-red)" style={{ flexShrink: 0, marginTop: 2 }} />
+    <div className="callout is-red status-link-alert" role="alert">
+      <AlertTriangle size={16} className="t-red" style={{ flexShrink: 0, marginTop: 1 }} />
       <div>
         {items.map((t) => <div key={t}>{t}</div>)}
       </div>
@@ -71,7 +76,7 @@ export function LinkHealthBar({ telemetry }) {
 }
 
 /**
- * จุดแดงเล็ก ๆ ตอนแผงพับอยู่ — ให้เห็นว่ามีปัญหาโดยไม่ต้องกางแผง
+ * จุดเตือนเล็ก ๆ ตอนแผงพับอยู่ — ให้เห็นว่ามีปัญหาโดยไม่ต้องกางแผง
  */
 export function LinkHealthDot({ telemetry }) {
   if (!telemetry || !telemetry.connected) return null;
@@ -82,8 +87,8 @@ export function LinkHealthDot({ telemetry }) {
   if (!bad) return null;
   return (
     <AlertTriangle
-      size={12}
-      color="var(--accent-red)"
+      size={14}
+      className="t-red"
       title="ลิงก์มีปัญหา — กางแผงเพื่อดูรายละเอียด"
       style={{ flexShrink: 0 }}
     />
@@ -91,162 +96,119 @@ export function LinkHealthDot({ telemetry }) {
 }
 
 /**
- * แถบสรุปตอนพับ — ฝั่งซ้าย (สถานะรถ)
- *
- * เหลือเฉพาะสี่อย่างที่ต้องรู้ตลอดเวลาขณะรถวิ่ง
+ * แถบสรุปตอนพับ — สี่อย่างที่ต้องรู้ตลอดเวลาขณะรถวิ่ง
  * ติดอาวุธหรือยัง · โหมดอะไร · หันไปทางไหน · เร็วเท่าไร
  */
 export function ArmModeSummary({ telemetry }) {
   const armed = !!telemetry.armed;
-  const auto = telemetry.mode === 'AUTO';
+  const mode = telemetry.mode || '—';
+  const unknown = !telemetry.mode || telemetry.mode === 'UNKNOWN';
   return (
     <>
-      <span className="status-chip" style={{ color: armed ? 'var(--accent-red)' : '#38adff' }}>
-        {armed ? 'ARMED' : 'DISARM'}
-      </span>
-      <span className="status-chip" style={{ color: auto ? '#38adff' : 'var(--accent-yellow)' }}>
-        {telemetry.mode || '—'}
-      </span>
-      <span className="status-chip">{Math.round(telemetry.heading || 0)}°</span>
-      <span className="status-chip">{Number(telemetry.speed || 0).toFixed(1)} m/s</span>
+      <span className={`status-chip${armed ? ' t-red' : ''}`}>{armed ? 'ARMED' : 'DISARM'}</span>
+      <span className={`status-chip${unknown ? ' t-orange' : ''}`}>{mode}</span>
+      <span className="status-chip tnum">{Math.round(telemetry.heading || 0)}°</span>
+      <span className="status-chip tnum">{Number(telemetry.speed || 0).toFixed(1)} m/s</span>
     </>
   );
 }
 
+/** สีตามคุณภาพ fix — RTK Fix เขียว, RTK Float/3D/DGPS ส้ม, ไม่มี fix แดง */
+const fixClass = (status) => {
+  if (status === 'RTK Fix') return 't-green';
+  if (status === 'RTK Float' || status === '3D Fix' || status === 'DGPS') return 't-orange';
+  return 't-red';
+};
+
 /**
- * แถบสรุปตอนพับ — ฝั่งขวา (ตำแหน่ง)
+ * แถบสรุปตอนพับ — คุณภาพสัญญาณ
  *
- * คุณภาพสัญญาณคือสิ่งเดียวที่ต้องเห็นตลอด เพราะถ้าสัญญาณตก
- * ตำแหน่งรถบนแผนที่จะเชื่อไม่ได้ทันที
+ * ถ้าสัญญาณตก ตำแหน่งรถบนแผนที่จะเชื่อไม่ได้ทันที
  */
 export function GpsSummary({ telemetry }) {
   const best = telemetry.gps2Status || telemetry.gpsStatus;
   const sats = telemetry.gps2Status ? telemetry.sats2 : telemetry.sats;
   return (
     <>
-      <span className="status-chip" style={{ color: fixColor(best) }}>{best || 'No Fix'}</span>
-      <span className="status-chip">{sats || 0} ดวง</span>
+      <span className={`status-chip ${fixClass(best)}`}>{best || 'No Fix'}</span>
+      <span className="status-chip tnum">{sats || 0} ดวง</span>
     </>
   );
 }
 
+/** กล่อง 2×2 — การขับเคลื่อน · โหมด · ทิศหน้ารถ · ความเร็ว */
 export function ArmModeCards({ telemetry }) {
   const heading = Math.round(telemetry.heading || 0);
+  const armed = !!telemetry.armed;
+  const unknown = !telemetry.mode || telemetry.mode === 'UNKNOWN';
 
   return (
-    <>
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <div className="glass-card" style={cardStyle}>
-          {telemetry.armed ? <Activity size={24} color="var(--accent-red)" /> : <CheckCircle size={24} color="#38adff" />}
-          <span style={{ color: telemetry.armed ? 'var(--accent-red)' : '#38adff', fontSize: '0.75rem', fontWeight: 700 }}>
-            {telemetry.armed ? 'ARMED' : 'DISARM'}
-          </span>
-        </div>
-        <div className="glass-card" style={cardStyle}>
-          <CheckCircle size={24} color={telemetry.mode === 'AUTO' ? '#38adff' : 'var(--accent-yellow)'} />
-          <span style={{ color: telemetry.mode === 'AUTO' ? '#38adff' : 'var(--accent-yellow)', fontSize: '0.75rem', fontWeight: 700 }}>
-            {telemetry.mode}
-          </span>
+    <div className="status-tiles">
+      <div className="status-tile">
+        <div className="status-tile-label">การขับเคลื่อน</div>
+        <div className={`status-tile-value${armed ? ' t-red' : ''}`}>{armed ? 'ARMED' : 'DISARM'}</div>
+        <div className="status-tile-sub">{armed ? 'พร้อมขับเคลื่อน' : 'มอเตอร์ไม่ทำงาน'}</div>
+      </div>
+      <div className="status-tile">
+        <div className="status-tile-label">โหมด</div>
+        <div className={`status-tile-value${unknown ? ' t-orange' : ''}`}>{telemetry.mode || 'UNKNOWN'}</div>
+        <div className="status-tile-sub">{unknown ? 'ยังไม่ได้รับข้อมูล' : (MODE_HINT[telemetry.mode] || 'โหมดปัจจุบัน')}</div>
+      </div>
+      <div className="status-tile">
+        <div className="status-tile-label">ทิศหน้ารถ</div>
+        <div className="status-tile-line">
+          <span className="status-tile-value tnum">{heading}°</span>
+          <span className="status-tile-unit">{headingName(heading)}</span>
         </div>
       </div>
-
-      {/* ทิศหน้ารถ — เข็มทิศเล็ก ๆ ให้ดูคู่กับเส้นแดงบนแผนที่ */}
-      <div className="glass-card" style={{ marginTop: '12px', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <div
-          style={{
-            width: '38px', height: '38px', borderRadius: '50%', flexShrink: 0,
-            border: '2px solid rgba(255,255,255,0.25)', position: 'relative',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}
-        >
-          <span style={{ position: 'absolute', top: '-2px', fontSize: '0.5rem', color: 'var(--text-secondary)' }}>N</span>
-          <div style={{ transform: `rotate(${heading}deg)`, transition: 'transform 0.2s ease', fontSize: '1.1rem', lineHeight: 1, color: 'var(--accent-red)' }}>
-            ➤
-          </div>
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <div className="mobile-text-small" style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-            ทิศหน้ารถ
-          </div>
-          <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--accent-red)' }}>
-            {heading}° <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 400 }}>{headingName(heading)}</span>
-          </div>
-        </div>
-        <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
-          <div className="mobile-text-small" style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-            ความเร็ว
-          </div>
-          <div style={{ fontWeight: 700, fontSize: '1rem' }}>
-            {Number(telemetry.speed || 0).toFixed(1)}{' '}
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 400 }}>m/s</span>
-          </div>
+      <div className="status-tile">
+        <div className="status-tile-label">ความเร็ว</div>
+        <div className="status-tile-line">
+          <span className="status-tile-value tnum">{Number(telemetry.speed || 0).toFixed(1)}</span>
+          <span className="status-tile-unit">m/s</span>
         </div>
       </div>
-    </>
+    </div>
   );
 }
-
-const cardStyle = {
-  flex: 1,
-  padding: '12px 8px',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '6px',
-};
 
 export function RefuelTimerCard({ refuelTimer, setRefuelTimer, isTimerRunning, setIsTimerRunning, telemetry }) {
   return (
-    <div className="glass-card" style={{ marginTop: '12px', padding: '12px' }}>
-      <div
-        className="mobile-text-small"
-        style={{
-          fontSize: '0.8rem',
-          color: refuelTimer === 0 ? 'var(--accent-red)' : 'var(--accent-yellow)',
-          textTransform: 'uppercase',
-          marginBottom: '8px',
-          fontWeight: 600,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Activity size={14} /> จับเวลาเติมน้ำมัน
-        </span>
-        <span style={{ fontSize: '1.1rem' }}>
+    <div className="status-timer">
+      <div className="status-timer-head">
+        <span className="status-timer-title">จับเวลาเติมน้ำมัน</span>
+        <span className={`status-timer-time tnum ${refuelTimer === 0 ? 't-red' : 't-orange'}`}>
           {pad2(Math.floor(refuelTimer / 60))}:{pad2(refuelTimer % 60)}
         </span>
       </div>
-      <div style={{ display: 'flex', gap: '8px' }}>
+      <div className="status-timer-btns">
         <button
-          className="donaus-btn"
-          style={{ flex: 1, padding: '6px', fontSize: '0.8rem', opacity: isTimerRunning ? 0.5 : 1 }}
+          type="button"
+          className="btn btn-primary"
           disabled={isTimerRunning}
           onClick={() => setIsTimerRunning(true)}
         >
           เริ่ม
         </button>
         <button
-          className="donaus-btn"
-          style={{ flex: 1, padding: '6px', fontSize: '0.8rem', opacity: !isTimerRunning ? 0.5 : 1 }}
+          type="button"
+          className="btn"
           disabled={!isTimerRunning}
           onClick={() => setIsTimerRunning(false)}
         >
           หยุด
         </button>
         <button
-          className="donaus-btn outline"
-          style={{ flex: 1, padding: '6px', fontSize: '0.8rem', borderColor: 'var(--accent-red)', color: 'var(--accent-red)' }}
+          type="button"
+          className="btn btn-red"
           onClick={() => setRefuelTimer(2400)}
         >
           รีเซ็ต
         </button>
       </div>
       {telemetry.mode === 'AUTO' && telemetry.armed && (
-        <div style={{ fontSize: '0.7rem', color: 'var(--accent-green)', marginTop: '6px', textAlign: 'center' }}>
-          ระบบนับเวลาอัตโนมัติทำงาน (AUTO & ARMED)
+        <div className="status-timer-note t-green">
+          ระบบนับเวลาอัตโนมัติทำงาน (AUTO &amp; ARMED)
         </div>
       )}
     </div>
@@ -257,77 +219,55 @@ export function MaintenanceCard({ telemetry, onReset }) {
   const distance = telemetry.usage_stats?.distance_m || 0;
   const hours = (telemetry.usage_stats?.time_s || 0) / 3600;
   const progress = Math.min(100, (distance / MAINTENANCE_TARGET_M) * 100);
-  const barColor = progress >= 100 ? 'var(--accent-red)' : progress > 90 ? 'var(--accent-yellow)' : 'var(--accent-green)';
+  const barColor = progress >= 100 ? 'var(--red)' : progress > 90 ? 'var(--orange)' : 'var(--green)';
 
   return (
-    <div id="maintenance-card" className="glass-card" style={{ marginTop: '12px', padding: '12px' }}>
-      <div
-        className="mobile-text-small"
-        style={{
-          fontSize: '0.8rem',
-          color: 'var(--accent-green)',
-          textTransform: 'uppercase',
-          marginBottom: '8px',
-          fontWeight: 600,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px',
-        }}
-      >
-        <Settings size={14} /> บำรุงรักษา (Maintenance)
-      </div>
-
-      <StatRow label="ระยะทางสะสม" value={`${(distance / 1000).toFixed(2)} กม.`} />
-      <StatRow label="เวลาทำงานสะสม" value={`${hours.toFixed(1)} ชม.`} />
-
-      <div style={{ margin: '8px 0' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-          <span>รอบบำรุงรักษา (50 กม.)</span>
-          <span style={{ color: barColor, fontWeight: 600 }}>{progress.toFixed(1)}%</span>
+    <div id="maintenance-card">
+      <div className="ios-caption">บำรุงรักษา</div>
+      <div className="ios-group">
+        <div className="ios-row">
+          <span>ระยะทางสะสม</span>
+          <span className="ios-row-value">{(distance / 1000).toFixed(2)} กม.</span>
         </div>
-        <div style={{ height: '6px', background: 'rgba(255,255,255,0.1)', borderRadius: '3px', overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: `${progress}%`, background: barColor, transition: 'width 0.5s ease-in-out' }} />
+        <div className="ios-row">
+          <span>เวลาทำงานสะสม</span>
+          <span className="ios-row-value">{hours.toFixed(1)} ชม.</span>
         </div>
-        {progress >= 100 && (
-          <div style={{ fontSize: '0.7rem', color: 'var(--accent-red)', marginTop: '4px', textAlign: 'center', fontWeight: 'bold' }}>
-            ⚠️ ถึงกำหนดตรวจสอบใบมีด/อัดจารบี!
+        <div className="status-care-progress">
+          <div className="status-care-progress-head">
+            <span>รอบบำรุงรักษา (ทุก 50 กม.)</span>
+            <span className="ios-row-value" style={{ color: barColor }}>{progress.toFixed(1)}%</span>
           </div>
-        )}
+          <div className="progress">
+            <span style={{ width: `${progress}%`, background: barColor }} />
+          </div>
+          {progress >= 100 && (
+            <div className="status-care-due t-red">
+              <AlertTriangle size={14} /> ถึงกำหนดตรวจสอบใบมีด/อัดจารบี!
+            </div>
+          )}
+        </div>
+        <button type="button" className="ios-row-btn" onClick={onReset}>
+          <RefreshCw size={16} /> รีเซ็ตรอบบำรุงรักษา
+        </button>
       </div>
-
-      <button
-        className="donaus-btn outline"
-        style={{ width: '100%', padding: '6px', fontSize: '0.75rem', borderColor: 'rgba(255,255,255,0.2)' }}
-        onClick={onReset}
-      >
-        <RefreshCw size={12} style={{ display: 'inline', marginRight: '4px' }} /> รีเซ็ตรอบบำรุงรักษา
-      </button>
     </div>
   );
 }
 
-/** สีตามคุณภาพ fix — RTK Fix เขียวเข้ม, RTK Float ฟ้า, ที่เหลือเหลือง */
-const fixColor = (status) => {
-  if (status === 'RTK Fix') return 'var(--accent-green)';
-  if (status === 'RTK Float') return '#38adff';
-  if (status === '3D Fix' || status === 'DGPS') return 'var(--accent-yellow)';
-  return 'var(--accent-red)';
-};
-
-export function GpsCards({ telemetry, showWaypoints, setShowWaypoints }) {
-  const gpsCard = (title, status, sats) => {
-    const color = fixColor(status);
-    return (
-      <div className="glass-card" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px', padding: '10px 8px' }}>
-        <Radio size={22} color={color} />
-        <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>{title}</div>
-        <div style={{ color, fontSize: '0.85rem', fontWeight: 700, textAlign: 'center', lineHeight: '1.2' }}>
-          {status || 'No Fix'}
-          <br />({sats} Sats)
-        </div>
+export function GpsCards({ telemetry }) {
+  const gpsRow = (title, sub, status, sats) => (
+    <div className="ios-row is-xtall">
+      <div className="ios-row-main">
+        <div className="ios-row-title">{title}</div>
+        <div className="ios-row-sub">{sub}</div>
       </div>
-    );
-  };
+      <div className="ios-row-value">
+        <span className={fixClass(status)}>{status || 'No Fix'}</span>
+        <small>{sats || 0} ดวง</small>
+      </div>
+    </div>
+  );
 
   // ตำแหน่งที่ใช้วาดบนแผนที่มาจากไหน
   // 'ekf'  = ค่าที่บอร์ดรวม GPS ทุกตัว (รวม RTK) เข้ากับ IMU แล้ว — ถูกต้องที่สุด
@@ -335,51 +275,109 @@ export function GpsCards({ telemetry, showWaypoints, setShowWaypoints }) {
   const src = telemetry.posSource;
   const srcInfo =
     src === 'ekf'
-      ? { label: 'ค่ารวมจากบอร์ด (EKF)', color: 'var(--accent-green)', hint: 'รวม RTK แล้ว' }
+      ? { label: 'ค่ารวมจากบอร์ด (EKF)', cls: 't-green', hint: 'รวม RTK แล้ว' }
       : src === 'gps1'
-      ? { label: 'GPS 1 ดิบ (สำรอง)', color: 'var(--accent-yellow)', hint: 'ยังไม่ได้ค่ารวมจากบอร์ด' }
-      : { label: 'ยังไม่มีข้อมูล', color: 'var(--text-secondary)', hint: '' };
+      ? { label: 'GPS 1 ดิบ (สำรอง)', cls: 't-orange', hint: 'ยังไม่ได้ค่ารวมจากบอร์ด' }
+      : { label: 'ยังไม่มีข้อมูล', cls: 't-orange', hint: '' };
 
   return (
     <>
-      <div style={{ display: 'flex', gap: '8px' }}>
-        {gpsCard('GPS 1 (M10)', telemetry.gpsStatus, telemetry.sats)}
-        {gpsCard('GPS 2 (RTK)', telemetry.gps2Status, telemetry.sats2)}
+      <div className="ios-caption">ตัวรับสัญญาณ</div>
+      <div className="ios-group">
+        {gpsRow('GPS 1', 'M10', telemetry.gpsStatus, telemetry.sats)}
+        {gpsRow('GPS 2', 'RTK', telemetry.gps2Status, telemetry.sats2)}
       </div>
 
       {/* แหล่งที่มาของตำแหน่ง + พิกัดที่ใช้จริง */}
-      <div className="glass-card" style={{ marginTop: '12px', padding: '12px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '6px' }}>
-          <span className="mobile-text-small" style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-            ตำแหน่งที่ใช้
+      <div className="ios-caption">ตำแหน่งที่ใช้</div>
+      <div className="ios-group">
+        <div className="ios-row">
+          <span>พิกัด</span>
+          <span className="mono status-coord">
+            {Number(telemetry.lat || 0).toFixed(7)}, {Number(telemetry.lng || 0).toFixed(7)}
           </span>
-          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: srcInfo.color }}>{srcInfo.label}</span>
         </div>
-        {srcInfo.hint && (
-          <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginBottom: '6px', textAlign: 'right' }}>
-            {srcInfo.hint}
+        <div className="ios-row">
+          <span>ความสูง</span>
+          <span className="ios-row-value">{Number(telemetry.alt || 0).toFixed(2)} ม.</span>
+        </div>
+        {telemetry.gpsHdop != null && (
+          <div className="ios-row">
+            <span>HDOP</span>
+            <span className="ios-row-value">{Number(telemetry.gpsHdop).toFixed(2)}</span>
           </div>
         )}
-        <div style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: 'var(--text-primary)', lineHeight: 1.6 }}>
-          {Number(telemetry.lat || 0).toFixed(7)}, {Number(telemetry.lng || 0).toFixed(7)}
+        <div className="ios-row is-xtall">
+          <span>สถานะ</span>
+          <span className="ios-row-value" style={{ fontWeight: 400 }}>
+            <span className={srcInfo.cls}>{srcInfo.label}</span>
+            {srcInfo.hint && <small>{srcInfo.hint}</small>}
+          </span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-          <span>สูง {Number(telemetry.alt || 0).toFixed(2)} ม.</span>
-          {telemetry.gpsHdop != null && <span>HDOP {Number(telemetry.gpsHdop).toFixed(2)}</span>}
-        </div>
-      </div>
-      <div className="glass-card glass-card-flex" style={{ padding: '12px', justifyContent: 'space-between', marginTop: '12px', alignItems: 'center' }}>
-        <span className="mobile-text-small" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
-          แสดงเส้นทางบนแผนที่
-        </span>
-        <input
-          type="checkbox"
-          checked={showWaypoints}
-          onChange={(e) => setShowWaypoints(e.target.checked)}
-          style={{ cursor: 'pointer', transform: 'scale(1.2)' }}
-        />
       </div>
     </>
+  );
+}
+
+/** สวิตช์ "แสดงเส้นทางบนแผนที่" — ใช้ทั้งในแท็บภารกิจและในเมนูชั้นแผนที่ */
+export function ShowPathSwitch({ showWaypoints, setShowWaypoints, id = 'show-path' }) {
+  return (
+    <div className="ios-row is-tall">
+      <label htmlFor={id} style={{ cursor: 'pointer' }}>แสดงเส้นทางบนแผนที่</label>
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        className="ios-switch"
+        checked={showWaypoints}
+        onChange={(e) => setShowWaypoints(e.target.checked)}
+      />
+    </div>
+  );
+}
+
+/**
+ * ปุ่ม "ชั้นแผนที่" มุมขวาบน — เปิดเมนูเลือกสิ่งที่วาดทับบนแผนที่
+ * ตอนนี้มีชั้นเดียวคือเส้นทางของภารกิจ (ค่าเดียวกับสวิตช์ในแท็บภารกิจ)
+ */
+export function MapLayersButton({ showWaypoints, setShowWaypoints }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('touchstart', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('touchstart', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  return (
+    <div className="map-layers" ref={ref}>
+      <button
+        type="button"
+        className="map-fab glass"
+        aria-label="ชั้นแผนที่"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Layers size={20} />
+      </button>
+      {open && (
+        <div className="map-layers-pop glass" role="dialog" aria-label="ชั้นแผนที่">
+          <div className="map-layers-title">ชั้นแผนที่</div>
+          <div className="ios-group">
+            <ShowPathSwitch showWaypoints={showWaypoints} setShowWaypoints={setShowWaypoints} id="show-path-layer" />
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -388,89 +386,69 @@ export function ActiveMissionCard({ waypointCount, missionStats, points = [], bo
   const est = estimateMissionTime(points, board?.params);
 
   return (
-    <div className="glass-card" style={{ marginTop: '12px', padding: '12px' }}>
-      <div
-        className="mobile-text-small"
-        style={{ fontSize: '0.8rem', color: 'var(--accent-blue)', textTransform: 'uppercase', marginBottom: '8px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}
-      >
-        <MapIcon size={14} /> ข้อมูลภารกิจ (Active)
-      </div>
-      <StatRow label="จุด Waypoint" value={`${waypointCount} จุด`} />
-      <StatRow
-        label="ระยะทางรวม"
-        value={missionStats.distance > 1000 ? `${(missionStats.distance / 1000).toFixed(2)} กม.` : `${missionStats.distance.toFixed(0)} เมตร`}
-      />
-      <StatRow
-        label="ขนาดพื้นที่"
-        value={
-          <>
-            {missionStats.area.toFixed(0)} ตร.ม.
-            <br />
-            <span style={{ fontSize: '0.7rem', color: 'var(--accent-green)' }}>({(missionStats.area / 1600).toFixed(2)} ไร่)</span>
-          </>
-        }
-      />
-      <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '8px' }}>
-        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-          อ้างอิงความเร็วรถที่ <b style={{ color: 'var(--text-primary)' }}>{est.speedKmh} km/h</b>
+    <>
+      <div className="ios-group">
+        <div className="ios-row">
+          <span>จุด Waypoint</span>
+          <span className="ios-row-value">{waypointCount} จุด</span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
-          <span style={{ color: 'var(--text-secondary)' }}>เดินหน้า</span>
-          <span>{formatDuration(est.driveSeconds)}</span>
-        </div>
-        {est.pivotCount > 0 && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
-            <span style={{ color: 'var(--text-secondary)' }}>หมุนกลับหัวแถว {est.pivotCount} ครั้ง</span>
-            <span>{formatDuration(est.pivotSeconds)}</span>
-          </div>
-        )}
-        <div
-          style={{
-            display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
-            marginTop: '6px', paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.08)',
-          }}
-        >
-          <span style={{ fontSize: '0.78rem' }}>รวมระยะเวลาทำงานประมาณ</span>
-          <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent-green)' }}>
-            {formatApprox(est.seconds)}
+        <div className="ios-row">
+          <span>ระยะทางรวม</span>
+          <span className="ios-row-value">
+            {missionStats.distance > 1000 ? `${(missionStats.distance / 1000).toFixed(2)} กม.` : `${missionStats.distance.toFixed(0)} เมตร`}
           </span>
         </div>
+        <div className="ios-row is-xtall">
+          <span>ขนาดพื้นที่</span>
+          <span className="ios-row-value">
+            {Math.round(missionStats.area).toLocaleString('en-US')} ตร.ม.
+            <small>{(missionStats.area / 1600).toFixed(2)} ไร่</small>
+          </span>
+        </div>
+        <div className="ios-row">
+          <span>เวลาเดินหน้า</span>
+          <span className="ios-row-value">{formatDuration(est.driveSeconds)}</span>
+        </div>
+        {est.pivotCount > 0 && (
+          <div className="ios-row">
+            <span>หมุนกลับหัวแถว {est.pivotCount} ครั้ง</span>
+            <span className="ios-row-value">{formatDuration(est.pivotSeconds)}</span>
+          </div>
+        )}
       </div>
-    </div>
+      <p className="ios-note">คำนวณจากความเร็วอ้างอิง {est.speedKmh} km/h</p>
+      <div className="status-eta-card">
+        <span>เวลาทำงานโดยประมาณ</span>
+        <span className="status-eta-value">{formatApprox(est.seconds)}</span>
+      </div>
+    </>
   );
 }
 
 export function MissionProgressBar({ telemetry }) {
-  const item = (label, value, unit, color = 'var(--text-primary)', align = 'left', icon = null) => (
-    <div style={{ textAlign: align }}>
-      <div className="mobile-text-small" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '4px' }}>
-        {label}
-      </div>
-      <div
-        className="mobile-text-value"
-        style={{ color, fontSize: '1.2rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', justifyContent: align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start' }}
-      >
-        {icon}
-        {value}
-        {unit && <span className="mobile-text-small" style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{unit}</span>}
-      </div>
-    </div>
-  );
-
   return (
     <div className="status-overlay-bottom">
-      <div className="glass-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        {item('Waypoint', telemetry.currentWaypoint, `/ ${telemetry.totalWaypoints}`)}
-        {item('Distance', telemetry.distanceToNext, 'm', 'var(--text-primary)', 'center')}
-        {item('ETA', telemetry.estimatedTime, '', 'var(--accent-yellow)', 'right', <Clock size={16} />)}
+      <div className="status-progress glass">
+        <div className="status-progress-item">
+          <div className="status-progress-label">Waypoint</div>
+          <div className="status-progress-value tnum">
+            {telemetry.currentWaypoint ?? 0} <small>/ {telemetry.totalWaypoints ?? 0}</small>
+          </div>
+        </div>
+        <div className="status-progress-item">
+          <div className="status-progress-label">ระยะที่เหลือ</div>
+          <div className="status-progress-value tnum">
+            {telemetry.distanceToNext ?? 0} <small>ม.</small>
+          </div>
+        </div>
+        <div className="status-progress-item">
+          <div className="status-progress-label">
+            <span className="lbl-long">ถึงปลายทาง (ETA)</span>
+            <span className="lbl-short">ETA</span>
+          </div>
+          <div className="status-progress-value tnum">{telemetry.estimatedTime || '—'}</div>
+        </div>
       </div>
     </div>
   );
 }
-
-const StatRow = ({ label, value }) => (
-  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{label}</span>
-    <span style={{ fontSize: '0.8rem', fontWeight: 600, textAlign: 'right' }}>{value}</span>
-  </div>
-);
