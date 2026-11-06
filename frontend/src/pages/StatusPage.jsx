@@ -1,7 +1,7 @@
 // ==========================================
 // หน้า "สถานะรถตัดหญ้า" — แผนที่สด + การ์ดข้อมูล
 // ==========================================
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MapContainer, Polygon, Polyline } from 'react-leaflet';
 import { ChevronDown } from 'lucide-react';
 
@@ -45,6 +45,11 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
   const [showWaypoints, setShowWaypoints] = useState(true);
   // แท็บที่เปิดอยู่ในแผงข้อมูล (การแสดงผลอย่างเดียว)
   const [statusTab, setStatusTab] = useState('mission');
+  // สลับแท็บแล้วเริ่มดูจากบนสุดของแท็บนั้น (แท็บเล็ต — ทุกแท็บใช้ช่องเลื่อนเดียวกัน)
+  const tabScrollRef = useRef(null);
+  useEffect(() => {
+    if (tabScrollRef.current) tabScrollRef.current.scrollTop = 0;
+  }, [statusTab]);
   const [refuelTimer, setRefuelTimer] = useState(2400); // 40 นาที
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
@@ -223,7 +228,7 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
         </div>
 
         {/* ทุกแท็บวาดค้างไว้ ซ่อนเฉพาะที่ไม่ได้เลือก */}
-        <div className="status-scroll">
+        <div className="status-scroll" ref={tabScrollRef}>
           <div id="status-pane-mission" role="tabpanel" aria-labelledby="status-tab-mission" hidden={statusTab !== 'mission'}>
             <ActiveMissionCard
               waypointCount={active.waypoints.length}

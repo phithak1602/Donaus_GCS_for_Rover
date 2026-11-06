@@ -493,30 +493,6 @@ svg.lucide.sw-26 { stroke-width: 2.6; }
 
 /* พื้นที่ของแต่ละหน้า (แผนที่เต็มพื้นที่ + แผงลอย) */
 .donaus-content { flex: 1 1 auto; position: relative; min-height: 0; }
-.panel-header { padding: 14px 16px; border-bottom: 1px solid var(--panel-border); font-weight: 600; font-size: 1rem; display: flex; align-items: center; justify-content: space-between; }
-.panel-body { padding: 16px; display: flex; flex-direction: column; }
-
-.panel-section {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 10px;
-  padding: 16px;
-  margin-bottom: 12px;
-}
-.panel-section:last-child {
-  margin-bottom: 0;
-}
-.panel-section-title {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  padding-bottom: 8px;
-}
 
 /* ==========================================================================
    ตัวควบคุมพื้นฐาน (iOS)
