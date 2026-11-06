@@ -1,58 +1,34 @@
 // ==========================================
-// กล่องโต้ตอบมาตรฐาน
+// กล่องโต้ตอบมาตรฐาน (หน้าตาแบบ iOS sheet)
 // ==========================================
 import React from 'react';
 import { X } from 'lucide-react';
 
-export function Modal({ open, onClose, title, icon, maxWidth = 400, children, zIndex = 10000 }) {
+export function Modal({ open, onClose, title, icon, maxWidth = 440, children, zIndex = 10000 }) {
   if (!open) return null;
 
   return (
     <div
       className="modal-overlay"
       onClick={onClose}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.6)',
-        zIndex,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
+      style={{ zIndex }}
     >
       <div
         className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === 'string' ? title : undefined}
         onClick={(e) => e.stopPropagation()}
-        style={{
-          background: 'var(--panel-bg)',
-          border: '1px solid var(--panel-border)',
-          borderRadius: '12px',
-          padding: '24px',
-          width: '90%',
-          maxWidth: `${maxWidth}px`,
-          maxHeight: '85vh',
-          overflowY: 'auto',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
-        }}
+        style={{ maxWidth: `${maxWidth}px` }}
       >
         {title && (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '20px',
-            }}
-          >
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-              {icon} {title}
-            </h3>
-            <button
-              onClick={onClose}
-              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
-            >
-              <X size={20} />
+          <div className="modal-head">
+            <h2 className="modal-title">
+              {icon}
+              {title}
+            </h2>
+            <button type="button" className="icon-btn is-close" onClick={onClose} aria-label="ปิด">
+              <X size={14} className="sw-26" />
             </button>
           </div>
         )}
@@ -62,12 +38,14 @@ export function Modal({ open, onClose, title, icon, maxWidth = 400, children, zI
   );
 }
 
-export function Field({ label, children, style }) {
+export function Field({ label, children, style, htmlFor }) {
   return (
-    <div className="form-group" style={{ marginBottom: '16px', ...style }}>
-      <span className="form-label" style={{ fontSize: '0.85rem' }}>
-        {label}
-      </span>
+    <div className="form-group modal-field" style={style}>
+      {htmlFor ? (
+        <label className="modal-label" htmlFor={htmlFor}>{label}</label>
+      ) : (
+        <span className="modal-label">{label}</span>
+      )}
       {children}
     </div>
   );

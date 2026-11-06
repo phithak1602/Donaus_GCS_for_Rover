@@ -19,10 +19,9 @@
 //   pages/               PlannerPage, StatusPage, RtkPage, SettingsPage
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ChevronDown, Map as MapIcon, Radio, Settings, Truck } from 'lucide-react';
+import { Activity, ChevronDown, Map as MapIcon, Radio, SlidersHorizontal, Truck } from 'lucide-react';
 
 import './index.css';
-import logoImg from './assets/logo.png';
 
 import * as api from './lib/api';
 import { useTelemetry } from './hooks/useTelemetry';
@@ -42,12 +41,19 @@ import StatusPage from './pages/StatusPage';
 import RtkPage from './pages/RtkPage';
 import SettingsPage from './pages/SettingsPage';
 
+/**
+ * เมนูหลัก 5 หน้า — id ต้องคงเดิม (เป็นปลายทางของทุกปุ่มและของ ?wifi=setup)
+ *
+ *   label  ชื่อบนแถบบน (จอ ≥ 768px)
+ *   short  ชื่อบนแถบแท็บล่าง (มือถือ)
+ *   title  ชื่อเต็มของหน้า ใช้เป็นป้ายให้โปรแกรมอ่านหน้าจอ
+ */
 const PAGES = [
-  { id: 'status', label: 'สถานะรถตัดหญ้า', icon: Activity, title: 'สถานะรถตัดหญ้า (Rover Status)' },
-  { id: 'planner', label: 'วางแผนภารกิจ', icon: MapIcon, title: 'ระบบวางแผนภารกิจ (Mission Planner)' },
-  { id: 'trailer', label: 'วางแผนแบบมีพ่วง', icon: Truck, title: 'วางแผนภารกิจแบบมีพ่วงท้าย (Trailer Mode)' },
-  { id: 'rtk', label: 'การเชื่อมต่อ RTK', icon: Radio, title: 'ตั้งค่าการเชื่อมต่อ RTK (RTK Settings)' },
-  { id: 'settings', label: 'ตั้งค่าระบบ', icon: Settings, title: 'ตั้งค่าระบบ (Settings)' },
+  { id: 'status', label: 'สถานะรถ', short: 'สถานะรถ', icon: Activity, title: 'สถานะรถตัดหญ้า (Rover Status)' },
+  { id: 'planner', label: 'วางแผนภารกิจ', short: 'วางแผน', icon: MapIcon, title: 'ระบบวางแผนภารกิจ (Mission Planner)' },
+  { id: 'trailer', label: 'แบบมีพ่วง', short: 'แบบมีพ่วง', icon: Truck, title: 'วางแผนภารกิจแบบมีพ่วงท้าย (Trailer Mode)' },
+  { id: 'rtk', label: 'RTK', short: 'RTK', icon: Radio, title: 'ตั้งค่าการเชื่อมต่อ RTK (RTK Settings)' },
+  { id: 'settings', label: 'ตั้งค่า', short: 'ตั้งค่า', icon: SlidersHorizontal, title: 'ตั้งค่าระบบ (Settings)' },
 ];
 
 /**
@@ -185,54 +191,46 @@ function App() {
   }, [tel.pixhawkConnected, comPort, baudRate]);
 
   const activePage = PAGES.find((p) => p.id === currentPage) || PAGES[0];
-  const PageIcon = activePage.icon;
+  const openConnection = useCallback(() => setShowConnectionModal(true), []);
 
   return (
     <div className="donaus-app">
-      <aside className="donaus-sidebar">
-        <div className="donaus-logo">
-          <img src={logoImg} alt="Logo" className="logo-image" />
+      {/* แถบบน — จอ ≥ 768px: โลโก้ · เมนู 5 หน้าแบบ segmented · ปุ่มสถานะการเชื่อมต่อ */}
+      <header className="app-bar">
+        <div className="app-logo" aria-label="donaus">
+          <span>don</span><span className="app-logo-a">a</span><span>us</span>
         </div>
-        <nav className="nav-menu">
-          {PAGES.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={`nav-item ${currentPage === id ? 'active' : ''}`} onClick={() => setCurrentPage(id)}>
-              <Icon size={18} /> <span>{label}</span>
-            </button>
-          ))}
+        <nav className="app-nav" aria-label="เมนูหลัก">
+          <div className="app-nav-seg">
+            {PAGES.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className={`app-nav-item${currentPage === id ? ' is-on' : ''}`}
+                aria-current={currentPage === id ? 'page' : undefined}
+                onClick={() => setCurrentPage(id)}
+              >
+                <Icon size={18} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
         </nav>
-      </aside>
-
-      <main className="donaus-main">
-        <header className="donaus-topbar">
-          <div className="topbar-title">
-            <PageIcon size={20} color="var(--accent-green)" />
-            <h2>{activePage.title}</h2>
-          </div>
-          <div
-            className="topbar-user"
-            onClick={() => setShowConnectionModal(true)}
-            style={{
-              cursor: 'pointer', padding: '6px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.05)',
-              display: 'flex', alignItems: 'center', gap: '8px', border: '1px solid var(--panel-border)',
-            }}
+        <div className="app-bar-end">
+          <button
+            type="button"
+            className={`conn-btn ${tel.pixhawkConnected ? 'is-online' : 'is-offline'}`}
+            onClick={openConnection}
+            aria-haspopup="dialog"
           >
-            <span
-              className="status-dot"
-              style={{
-                background: tel.pixhawkConnected ? 'var(--accent-green)' : 'var(--accent-red)',
-                boxShadow: `0 0 8px ${tel.pixhawkConnected ? 'var(--accent-green)' : 'var(--accent-red)'}`,
-              }}
-            />
-            <span
-              className="status-text"
-              style={{ color: tel.pixhawkConnected ? 'var(--text-primary)' : 'var(--text-secondary)', fontWeight: 600 }}
-            >
-              {tel.pixhawkConnected ? 'Online' : 'Offline'}
-            </span>
-            <ChevronDown size={14} color="var(--text-secondary)" />
-          </div>
-        </header>
+            <span className="conn-dot" aria-hidden="true" />
+            <span>{tel.pixhawkConnected ? 'ออนไลน์' : 'ออฟไลน์'}</span>
+            <ChevronDown size={14} className="sw-2" aria-hidden="true" />
+          </button>
+        </div>
+      </header>
 
+      <main className={`donaus-main page-${currentPage}`} aria-label={activePage.title}>
         {currentPage === 'planner' && (
           <PlannerPage
             plan={plan}
@@ -241,6 +239,7 @@ function App() {
             mapOffset={mapOffset}
             setMapOffset={setMapOffset}
             board={board}
+            onOpenConnection={openConnection}
           />
         )}
 
@@ -253,11 +252,19 @@ function App() {
             mapOffset={mapOffset}
             setMapOffset={setMapOffset}
             board={board}
+            onOpenConnection={openConnection}
           />
         )}
 
         {currentPage === 'status' && (
-          <StatusPage telemetry={tel.telemetry} pathHistory={tel.pathHistory} mapOffset={mapOffset} board={board} />
+          <StatusPage
+            telemetry={tel.telemetry}
+            pathHistory={tel.pathHistory}
+            mapOffset={mapOffset}
+            board={board}
+            pixhawkConnected={tel.pixhawkConnected}
+            onOpenConnection={openConnection}
+          />
         )}
 
         {currentPage === 'rtk' && (
@@ -270,6 +277,8 @@ function App() {
             surveyProgress={tel.surveyProgress}
             availablePorts={availablePorts}
             onRefreshPorts={fetchPorts}
+            pixhawkConnected={tel.pixhawkConnected}
+            onOpenConnection={openConnection}
           />
         )}
 
@@ -277,6 +286,22 @@ function App() {
           <SettingsPage systemMessages={tel.systemMessages} pixhawkConnected={tel.pixhawkConnected} />
         )}
       </main>
+
+      {/* แถบแท็บล่าง — มือถือ (< 768px) */}
+      <nav className="app-tabbar" aria-label="เมนูหลัก">
+        {PAGES.map(({ id, short, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={`app-tab${currentPage === id ? ' is-on' : ''}`}
+            aria-current={currentPage === id ? 'page' : undefined}
+            onClick={() => setCurrentPage(id)}
+          >
+            <Icon size={24} aria-hidden="true" />
+            <span>{short}</span>
+          </button>
+        ))}
+      </nav>
 
       <ConnectionModal
         open={showConnectionModal}

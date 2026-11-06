@@ -7,10 +7,12 @@ import { Activity, Radio, ShieldAlert } from 'lucide-react';
 export function LoadingOverlay({ show, title, detail }) {
   if (!show) return null;
   return (
-    <div className="loading-overlay">
-      <div className="spinner"></div>
-      <h2 style={{ color: 'var(--accent-green)', marginBottom: '8px' }}>{title}</h2>
-      <p style={{ color: 'var(--text-secondary)' }}>{detail}</p>
+    <div className="loading-overlay" role="status" aria-live="polite">
+      <div className="loading-card">
+        <div className="spinner"></div>
+        <h2 className="loading-title">{title}</h2>
+        <p className="loading-detail">{detail}</p>
+      </div>
     </div>
   );
 }
@@ -42,47 +44,16 @@ export function Toasts({ messages }) {
   const visible = toasts.filter((m) => now - (m.timestamp || 0) * 1000 < TOAST_MS);
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        bottom: '80px',
-        left: '16px',
-        right: '16px',
-        zIndex: 9999,
-        display: 'flex',
-        flexDirection: 'column-reverse',
-        gap: '8px',
-        pointerEvents: 'none',
-        alignItems: 'flex-end',
-      }}
-    >
+    <div className="toast-stack" aria-live="polite">
       {visible.map((msg) => {
         const isError = msg.severity <= 4;
-        const accent = isError ? 'var(--accent-red)' : 'var(--accent-blue)';
         return (
-          <div
-            key={msg.id}
-            style={{
-              background: 'rgba(20, 25, 30, 0.95)',
-              borderLeft: `4px solid ${accent}`,
-              padding: '12px 16px',
-              borderRadius: '8px',
-              color: 'white',
-              fontSize: '0.9rem',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
-              maxWidth: '350px',
-              width: '100%',
-              backdropFilter: 'blur(10px)',
-              pointerEvents: 'auto',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              {isError ? <ShieldAlert size={16} color={accent} /> : <Radio size={16} color={accent} />}
-              <span style={{ fontWeight: 600, color: accent }}>
-                {isError ? 'System Alert' : 'System Message'}
-              </span>
+          <div key={msg.id} className={`toast glass${isError ? ' is-error' : ''}`} role={isError ? 'alert' : 'status'}>
+            <div className="toast-head">
+              {isError ? <ShieldAlert size={16} /> : <Radio size={16} />}
+              <span>{isError ? 'System Alert' : 'System Message'}</span>
             </div>
-            <div style={{ color: 'white' }}>{msg.text}</div>
+            <div className="toast-text">{msg.text}</div>
           </div>
         );
       })}
@@ -152,24 +123,24 @@ export function MissionProgressModal({ progress, onCancel }) {
   // ---- สถานะล้มเหลว ----
   if (failed) {
     return (
-      <div className="connection-modal-overlay" style={{ zIndex: 9999, pointerEvents: 'auto' }}>
-        <div className="connection-modal" style={{ textAlign: 'center', maxWidth: '460px', width: '90%' }}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '14px', color: 'var(--accent-red)' }}>
-            <ShieldAlert size={46} />
+      <div className="connection-modal-overlay" style={{ zIndex: 9999 }}>
+        <div className="connection-modal" role="alertdialog" aria-modal="true" aria-labelledby="mission-fail-title">
+          <div className="dialog-icon t-red">
+            <ShieldAlert size={40} />
           </div>
-          <h3 style={{ fontSize: '1.15rem', marginBottom: '10px', color: 'var(--accent-red)' }}>
+          <h3 id="mission-fail-title" className="dialog-title t-red">
             {label}ไม่สำเร็จ
           </h3>
-          <p style={{ color: 'var(--text-primary)', fontSize: '0.9rem', lineHeight: 1.7, marginBottom: '14px' }}>
+          <p className="dialog-text">
             {failMessage || 'ไม่ทราบสาเหตุ'}
           </p>
           {total > 0 && (
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '14px' }}>
+            <p className="dialog-sub tnum">
               ส่งไปได้ {current} / {total} จุด
             </p>
           )}
           <button
-            className="donaus-btn"
+            className="btn btn-lg btn-block"
             onClick={async () => {
               setDismissed(true);
               // ล้างสถานะฝั่งเซิร์ฟเวอร์ด้วย ไม่งั้นรีเฟรชหน้าแล้วกล่องจะกลับมา
@@ -179,7 +150,6 @@ export function MissionProgressModal({ progress, onCancel }) {
                 /* ปิดกล่องได้อยู่แล้ว */
               }
             }}
-            style={{ width: '100%', padding: '10px' }}
           >
             ปิดหน้าต่างนี้
           </button>
@@ -189,56 +159,51 @@ export function MissionProgressModal({ progress, onCancel }) {
   }
 
   return (
-    <div className="connection-modal-overlay" style={{ zIndex: 9999, pointerEvents: 'auto' }}>
-      <div className="connection-modal" style={{ textAlign: 'center', maxWidth: '420px', width: '90%' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '15px', color: 'var(--accent-blue)' }}>
-          <Activity size={48} className="spin-slow" />
+    <div className="connection-modal-overlay" style={{ zIndex: 9999 }}>
+      <div className="connection-modal" role="dialog" aria-modal="true" aria-labelledby="mission-progress-title">
+        <div className="dialog-icon t-tint">
+          <Activity size={44} className="spin-slow" />
         </div>
-        <h3 style={{ fontSize: '1.2rem', marginBottom: '10px' }}>
+        <h3 id="mission-progress-title" className="dialog-title">
           {cancelling ? 'กำลังหยุดการทำงาน...' : `กำลัง${label}...`}
         </h3>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: '15px' }}>
+        <p className="dialog-sub">
           {cancelling ? 'กำลังสั่งให้บอร์ดหยุดรับข้อมูล' : 'โปรดรอสักครู่ ห้ามปิดบอร์ดหรือตัดการเชื่อมต่อ'}
-          <br />
-          <strong style={{ fontSize: '1.2rem', color: 'var(--text-primary)', marginTop: '5px', display: 'inline-block' }}>
-            {current} / {total} จุด
-          </strong>
+        </p>
+        <p className="dialog-count tnum">
+          {current} / {total} จุด
         </p>
 
-        <div style={{ width: '100%', height: '12px', background: 'var(--bg-lighter)', borderRadius: '6px', overflow: 'hidden' }}>
-          <div
+        <div className="progress dialog-progress">
+          <span
             style={{
               width: `${pct}%`,
-              height: '100%',
-              background: cancelling
-                ? 'var(--accent-yellow)'
-                : 'linear-gradient(90deg, var(--accent-blue), var(--accent-green))',
+              background: cancelling ? 'var(--orange)' : 'var(--tint-fill)',
               transition: 'width 0.2s ease-out',
             }}
           />
         </div>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '10px' }}>{pct}%</p>
+        <p className="dialog-sub tnum">{pct}%</p>
 
         {stalled && (
-          <p style={{ fontSize: '0.75rem', color: 'var(--accent-yellow)', marginTop: '4px' }}>
+          <p className="dialog-warn">
             ตัวเลขไม่ขยับมา {stalledSec} วินาที — สัญญาณอาจขาดหาย
           </p>
         )}
 
         <button
-          className="donaus-btn danger"
+          className="btn btn-red btn-lg btn-block dialog-action"
           onClick={handleCancel}
           disabled={cancelling}
-          style={{ marginTop: '16px', width: '100%', padding: '10px' }}
         >
           {cancelling ? 'กำลังยกเลิก...' : 'ยกเลิกการทำงาน'}
         </button>
 
         {(stalled || cancelling) && (
           <button
-            className="donaus-btn outline"
+            className="btn btn-tint btn-lg btn-block"
             onClick={() => setDismissed(true)}
-            style={{ marginTop: '8px', width: '100%', padding: '10px' }}
+            style={{ marginTop: 8 }}
           >
             ปิดหน้าต่างนี้ (ใช้งานหน้าจอต่อ)
           </button>
@@ -279,28 +244,28 @@ export function ConnectingModal({ info }) {
   const pct = isConnect ? Math.min(95, (elapsed / 20) * 100) : Math.min(95, (elapsed / 4) * 100);
 
   return (
-    <div className="connection-modal-overlay" style={{ zIndex: 10050, pointerEvents: 'auto' }}>
-      <div className="connection-modal" style={{ textAlign: 'center', maxWidth: '420px', width: '90%' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '14px', color: 'var(--accent-green)' }}>
-          <Radio size={44} className="spin-slow" />
+    <div className="connection-modal-overlay" style={{ zIndex: 10050 }}>
+      <div className="connection-modal" role="dialog" aria-modal="true" aria-labelledby="connecting-title">
+        <div className="dialog-icon t-tint">
+          <Radio size={40} className="spin-slow" />
         </div>
-        <h3 style={{ fontSize: '1.15rem', marginBottom: '8px' }}>
+        <h3 id="connecting-title" className="dialog-title">
           {isConnect ? 'กำลังเชื่อมต่อบอร์ด...' : 'กำลังตัดการเชื่อมต่อ...'}
         </h3>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '14px', minHeight: '2.6em' }}>
+        <p className="dialog-sub" style={{ minHeight: '2.8em' }}>
           {current.text}
         </p>
 
-        <div style={{ width: '100%', height: '8px', background: 'var(--bg-lighter)', borderRadius: '4px', overflow: 'hidden' }}>
-          <div
+        <div className="progress dialog-progress">
+          <span
             style={{
-              width: `${pct}%`, height: '100%',
-              background: 'linear-gradient(90deg, var(--accent-blue), var(--accent-green))',
+              width: `${pct}%`,
+              background: 'var(--tint-fill)',
               transition: 'width 0.3s linear',
             }}
           />
         </div>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '10px' }}>
+        <p className="dialog-sub tnum">
           ผ่านไป {elapsed} วินาที
         </p>
       </div>
@@ -327,7 +292,7 @@ export class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ color: 'white', background: '#7f1d1d', padding: '20px', height: '100vh', overflow: 'auto' }}>
+        <div className="crash-screen">
           <h2>Application Crashed</h2>
           <pre>{this.state.error?.toString()}</pre>
           <pre>{this.state.info?.componentStack}</pre>

@@ -2,7 +2,7 @@
 // กล่องเชื่อมต่อบอร์ด Pixhawk
 // ==========================================
 import React from 'react';
-import { Radio, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { Modal, Field } from '../common/Modal';
 
 export function ConnectionModal({
@@ -21,14 +21,14 @@ export function ConnectionModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="การเชื่อมต่อ Pixhawk"
-      icon={<Radio size={20} color="var(--accent-green)" />}
+      title="เชื่อมต่อ Pixhawk"
+      maxWidth={440}
     >
-      <Field label="พอร์ตเชื่อมต่อ (COM Port)">
-        <div style={{ display: 'flex', gap: '8px' }}>
+      <Field label="พอร์ตเชื่อมต่อ (COM Port)" htmlFor="conn-port">
+        <div className="modal-row">
           <select
-            className="donaus-input"
-            style={{ flex: 1, padding: '10px', appearance: 'auto' }}
+            id="conn-port"
+            className="ios-input"
             value={comPort}
             onChange={(e) => setComPort(e.target.value)}
           >
@@ -42,16 +42,22 @@ export function ConnectionModal({
               <option value="">กำลังค้นหาพอร์ต...</option>
             )}
           </select>
-          <button className="donaus-btn" style={{ padding: '0 12px' }} onClick={onRefreshPorts} title="ค้นหาพอร์ต">
-            <RefreshCw size={16} />
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onRefreshPorts}
+            title="ค้นหาพอร์ต"
+            aria-label="ค้นหาพอร์ตใหม่"
+          >
+            <RefreshCw size={18} className="sw-2" />
           </button>
         </div>
       </Field>
 
-      <Field label="Baud Rate" style={{ marginBottom: '24px' }}>
+      <Field label="Baud Rate" htmlFor="conn-baud" style={{ marginTop: 16 }}>
         <select
-          className="donaus-input"
-          style={{ width: '100%', padding: '10px', appearance: 'auto' }}
+          id="conn-baud"
+          className="ios-input"
           value={baudRate}
           onChange={(e) => setBaudRate(e.target.value)}
         >
@@ -63,15 +69,21 @@ export function ConnectionModal({
       </Field>
 
       <button
-        className={`donaus-btn ${pixhawkConnected ? 'danger' : 'primary'}`}
+        type="button"
+        className={`btn btn-lg btn-block ${pixhawkConnected ? 'btn-red' : 'btn-primary'}`}
         onClick={() => {
           onToggleConnection();
           onClose();
         }}
-        style={{ width: '100%', padding: '12px', fontSize: '1rem' }}
+        style={{ marginTop: 22, fontSize: 17 }}
       >
-        {pixhawkConnected ? 'ตัดการเชื่อมต่อ (Disconnect)' : 'เชื่อมต่อบอร์ด (Connect)'}
+        {pixhawkConnected ? 'ตัดการเชื่อมต่อ (Disconnect)' : 'เชื่อมต่อบอร์ด'}
       </button>
+      <p className="modal-note">
+        {pixhawkConnected
+          ? 'บอร์ดเชื่อมต่ออยู่ กดปุ่มด้านบนเพื่อตัดการเชื่อมต่อ'
+          : 'เลือกพอร์ตที่บอร์ดต่ออยู่ แล้วกดเชื่อมต่อ'}
+      </p>
     </Modal>
   );
 }
