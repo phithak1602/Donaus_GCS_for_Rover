@@ -9,9 +9,9 @@ import { RefreshCw, Wifi, WifiOff, Radio, Lock, Trash2, ShieldAlert, CheckCircle
 import * as api from '../../lib/api';
 
 const MODE_INFO = {
-  station: { label: 'ต่อเครือข่ายอยู่', color: 'var(--accent-green)', Icon: Wifi },
-  hotspot: { label: 'กำลังปล่อยฮอตสปอต', color: 'var(--accent-yellow)', Icon: Radio },
-  disconnected: { label: 'ไม่ได้ต่อเครือข่าย', color: 'var(--accent-red)', Icon: WifiOff },
+  station: { label: 'ต่อเครือข่ายอยู่', color: 'var(--green)', Icon: Wifi },
+  hotspot: { label: 'กำลังปล่อยฮอตสปอต', color: 'var(--orange)', Icon: Radio },
+  disconnected: { label: 'ไม่ได้ต่อเครือข่าย', color: 'var(--red)', Icon: WifiOff },
   unavailable: { label: 'ใช้งานไม่ได้บนเครื่องนี้', color: 'var(--text-secondary)', Icon: ShieldAlert },
   unknown: { label: 'กำลังตรวจสอบ...', color: 'var(--text-secondary)', Icon: RefreshCw },
 };
@@ -147,249 +147,206 @@ export function WifiManager() {
   const ModeIcon = mode.Icon;
 
   return (
-    <div style={{ width: '100%', maxWidth: '800px' }}>
-      <h2 style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Wifi size={24} color="var(--accent-green)" /> ตั้งค่าเครือข่าย WiFi ของรถ
-      </h2>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: '18px', fontSize: '0.88rem' }}>
+    <div className="wifi">
+      <h2 className="settings-h2">WiFi ของรถ</h2>
+      <p className="settings-sub settings-sub-sm">
         เปลี่ยนเครือข่ายที่ <b>ตัวรถ (Raspberry Pi)</b> เชื่อมต่ออยู่ — ไม่ใช่เครือข่ายของเครื่องที่เปิดหน้านี้
       </p>
 
       {/* สถานะปัจจุบัน */}
-      <div
-        className="donaus-panel"
-        style={{ padding: '16px', marginBottom: '14px', borderLeft: `4px solid ${mode.color}` }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-          <ModeIcon size={30} color={mode.color} className={status?.mode === 'unknown' ? 'spin' : ''} />
-          <div style={{ flex: 1, minWidth: '180px' }}>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-              สถานะของรถ
-            </div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: mode.color }}>{mode.label}</div>
+      <div className="donaus-panel wifi-status">
+        <div className="wifi-status-main">
+          <span className="wifi-status-icon" style={{ color: mode.color }} aria-hidden="true">
+            <ModeIcon size={24} className={status?.mode === 'unknown' ? 'spin' : ''} />
+          </span>
+          <div className="wifi-status-text">
+            <div className="wifi-status-label">สถานะของรถ</div>
+            <div className="wifi-status-value" style={{ color: mode.color }}>{mode.label}</div>
             {status?.ssid && (
-              <div style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>{status.ssid}</div>
+              <div className="wifi-status-ssid">{status.ssid}</div>
             )}
             {status?.ip && (
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+              <div className="wifi-status-ip mono">
                 IP {status.ip} {status.iface ? `· ${status.iface}` : ''}
               </div>
             )}
           </div>
-          <button className="donaus-btn" style={{ padding: '8px 12px' }} onClick={loadStatus} title="อ่านสถานะใหม่">
-            <RefreshCw size={16} />
+          <button type="button" className="icon-btn wifi-refresh" onClick={loadStatus} title="อ่านสถานะใหม่" aria-label="ตรวจสถานะใหม่">
+            <RefreshCw size={18} className="sw-2" />
           </button>
         </div>
 
         {status?.lastAction && !unavailable && (
-          <div style={{ marginTop: '10px', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+          <div className="wifi-status-extra t-label2">
             ล่าสุด: {status.lastAction}
           </div>
         )}
 
         {status?.mode === 'station' && (
-          <div style={{ marginTop: '10px', fontSize: '0.8rem', color: 'var(--accent-green)' }}>
+          <div className="wifi-status-extra t-green">
             เข้าเว็บได้ที่ <b>http://{status.hostname || 'pi-rover'}.local:8000</b>
           </div>
         )}
         {status?.mode === 'hotspot' && (
-          <div style={{ marginTop: '10px', fontSize: '0.8rem', color: 'var(--accent-yellow)' }}>
+          <div className="wifi-status-extra t-orange">
             ฮอตสปอต <b>{status.hotspotSsid}</b> กำลังทำงาน — เลือกเครือข่ายด้านล่างเพื่อให้รถกลับไปต่ออินเทอร์เน็ต
           </div>
         )}
       </div>
 
       {unavailable && (
-        <div
-          style={{
-            background: 'rgba(255,184,0,0.08)', border: '1px solid rgba(255,184,0,0.4)',
-            borderRadius: '8px', padding: '14px', marginBottom: '16px', fontSize: '0.85rem',
-            color: 'var(--text-secondary)', lineHeight: 1.7,
-          }}
-        >
-          <div style={{ color: 'var(--accent-yellow)', fontWeight: 600, marginBottom: '6px' }}>
-            ใช้งานไม่ได้บนเครื่องนี้
+        <div className="callout is-orange wifi-callout">
+          <div className="callout-title">ต้องรันบน Raspberry Pi</div>
+          <div className="wifi-callout-text">
+            ใช้งานไม่ได้บนเครื่องนี้ — WiFi Manager ทำงานผ่าน NetworkManager (<code>nmcli</code>) ซึ่งมีเฉพาะบน Linux
+            {' '}ให้รัน backend บน Raspberry Pi แล้วติดตั้งด้วยคำสั่งนี้
           </div>
-          WiFi Manager ทำงานผ่าน NetworkManager (`nmcli`) ซึ่งมีเฉพาะบน Linux
-          <br />
-          ให้รัน backend บน Raspberry Pi แล้วติดตั้งด้วย
-          <br />
-          <code style={{ color: 'var(--accent-green)' }}>
+          <code className="wifi-code">
             sudo bash backend/setup/install_wifi_manager.sh
           </code>
         </div>
       )}
 
       {busyMsg && (
-        <div
-          style={{
-            background: 'rgba(56,173,255,0.10)', border: '1px solid #38adff', borderRadius: '8px',
-            padding: '12px', marginBottom: '14px', color: '#38adff', fontSize: '0.85rem',
-            display: 'flex', alignItems: 'center', gap: '8px',
-          }}
-        >
+        <div className="callout is-tint wifi-callout wifi-busy">
           <RefreshCw size={16} className="spin" /> {busyMsg}
         </div>
       )}
       {notice && (
-        <div
-          style={{
-            background: 'rgba(0,214,95,0.10)', border: '1px solid var(--accent-green)', borderRadius: '8px',
-            padding: '12px', marginBottom: '14px', color: 'var(--accent-green)', fontSize: '0.85rem',
-          }}
-        >
-          <CheckCircle size={14} style={{ display: 'inline', marginRight: 6 }} />
+        <div className="callout is-green wifi-callout t-green">
+          <CheckCircle size={14} style={{ display: 'inline', marginRight: 6, verticalAlign: -2 }} />
           {notice}
         </div>
       )}
       {error && (
-        <div
-          style={{
-            background: 'rgba(255,51,51,0.10)', border: '1px solid var(--accent-red)', borderRadius: '8px',
-            padding: '12px', marginBottom: '14px', color: 'var(--accent-red)', fontSize: '0.85rem',
-          }}
-        >
+        <div className="callout is-red wifi-callout t-red" role="alert">
           {error}
         </div>
       )}
 
       {/* เลือกเครือข่าย */}
-      <div className="donaus-panel" style={{ padding: '18px', marginBottom: '14px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <h4 style={{ margin: 0 }}>เครือข่ายที่พบ</h4>
-          <button className="donaus-btn secondary" onClick={scan} disabled={scanning || unavailable}>
-            <RefreshCw size={16} className={scanning ? 'spin' : ''} /> {scanning ? 'กำลังค้นหา...' : 'สแกน'}
-          </button>
+      <div className="ios-caption-row">
+        <span className="ios-caption">เครือข่ายที่พบ</span>
+        <button type="button" className="pill wifi-scan" onClick={scan} disabled={scanning || unavailable}>
+          <RefreshCw size={14} className={scanning ? 'spin' : ''} /> {scanning ? 'กำลังค้นหา...' : 'สแกน'}
+        </button>
+      </div>
+
+      {networks.length > 0 && (
+        <div className="ios-group is-card wifi-networks">
+          {networks.map((net) => {
+            const active = net.ssid === ssid;
+            return (
+              <button
+                type="button"
+                key={net.ssid}
+                className={`wifi-net${active ? ' is-on' : ''}`}
+                aria-pressed={active}
+                onClick={() => {
+                  setSsid(net.ssid);
+                  setPassword('');
+                }}
+              >
+                <span className="wifi-net-bars mono t-green">
+                  {signalBars(net.signal)}
+                </span>
+                <span className="wifi-net-name">
+                  {net.ssid}
+                  {net.inUse && <span className="t-green" style={{ marginLeft: 6 }}>● ใช้อยู่</span>}
+                  {net.saved && !net.inUse && (
+                    <span className="t-label2" style={{ marginLeft: 6, fontSize: 12 }}>จำไว้แล้ว</span>
+                  )}
+                </span>
+                <span className="wifi-net-signal t-label2">{net.signal}%</span>
+                {!net.open && <Lock size={14} className="t-label2" />}
+              </button>
+            );
+          })}
         </div>
+      )}
 
-        {networks.length > 0 && (
-          <div
-            className="hide-scrollbar"
-            style={{ maxHeight: '260px', overflowY: 'auto', marginBottom: '14px', display: 'flex', flexDirection: 'column', gap: '6px' }}
-          >
-            {networks.map((net) => {
-              const active = net.ssid === ssid;
-              return (
-                <button
-                  key={net.ssid}
-                  onClick={() => {
-                    setSsid(net.ssid);
-                    setPassword('');
-                  }}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: '10px', width: '100%',
-                    padding: '11px 12px', borderRadius: '8px', cursor: 'pointer', textAlign: 'left',
-                    background: active ? 'rgba(0,214,95,0.12)' : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${active ? 'var(--accent-green)' : 'transparent'}`,
-                    color: 'var(--text-primary)', fontSize: '0.9rem',
-                  }}
-                >
-                  <span style={{ fontFamily: 'monospace', color: 'var(--accent-green)', minWidth: '34px' }}>
-                    {signalBars(net.signal)}
-                  </span>
-                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {net.ssid}
-                    {net.inUse && <span style={{ color: 'var(--accent-green)', marginLeft: 6 }}>● ใช้อยู่</span>}
-                    {net.saved && !net.inUse && (
-                      <span style={{ color: 'var(--text-secondary)', marginLeft: 6, fontSize: '0.75rem' }}>จำไว้แล้ว</span>
-                    )}
-                  </span>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>{net.signal}%</span>
-                  {!net.open && <Lock size={13} color="var(--text-secondary)" />}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="form-group" style={{ marginBottom: '12px' }}>
-          <span className="form-label">ชื่อเครือข่าย (SSID)</span>
+      <div className="ios-group is-card wifi-form">
+        <div className="ios-row wifi-field">
+          <label htmlFor="wifi-ssid" className="wifi-field-label">ชื่อเครือข่าย</label>
           <input
+            id="wifi-ssid"
             type="text"
-            className="donaus-input"
-            style={{ width: '100%', padding: '12px' }}
+            className="wifi-input"
             value={ssid}
             onChange={(e) => setSsid(e.target.value)}
-            placeholder="เลือกจากรายการ หรือพิมพ์เองถ้าเป็นเครือข่ายซ่อน"
+            placeholder="เลือกหรือพิมพ์ชื่อเครือข่ายซ่อน"
             disabled={unavailable}
           />
         </div>
-
-        <div className="form-group" style={{ marginBottom: '18px' }}>
-          <span className="form-label">รหัสผ่าน</span>
+        <div className="ios-row wifi-field">
+          <label htmlFor="wifi-pass" className="wifi-field-label">รหัสผ่าน</label>
           <input
+            id="wifi-pass"
             type="password"
-            className="donaus-input"
-            style={{ width: '100%', padding: '12px' }}
+            className="wifi-input"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder={isOpen ? 'เครือข่ายนี้ไม่มีรหัสผ่าน' : 'ใส่รหัสผ่าน WiFi'}
+            placeholder={isOpen ? 'เครือข่ายนี้ไม่มีรหัสผ่าน' : 'รหัสผ่าน WiFi'}
             disabled={isOpen || unavailable}
           />
         </div>
-
-        <button
-          className="donaus-btn primary"
-          style={{ width: '100%', padding: '14px', fontSize: '1.05rem' }}
-          onClick={connect}
-          disabled={!ssid || unavailable || !!busyMsg}
-        >
-          ให้รถเชื่อมต่อเครือข่ายนี้
-        </button>
-
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '10px', lineHeight: 1.6 }}>
-          ถ้าเชื่อมต่อไม่สำเร็จ รถจะเปิดฮอตสปอต <b>{status?.hotspotSsid || 'Rover_Setup'}</b> คืนให้อัตโนมัติ
-          จึงไม่มีทางเข้าถึงรถไม่ได้
-        </div>
       </div>
+
+      <button
+        type="button"
+        className="btn btn-primary btn-lg btn-block"
+        style={{ marginTop: 16 }}
+        onClick={connect}
+        disabled={!ssid || unavailable || !!busyMsg}
+      >
+        ให้รถเชื่อมต่อเครือข่ายนี้
+      </button>
+
+      <p className="ios-note">
+        ถ้าเชื่อมต่อไม่สำเร็จ รถจะเปิดฮอตสปอต <b>{status?.hotspotSsid || 'Rover_Setup'}</b> คืนให้อัตโนมัติ
+        {' '}จึงไม่มีทางเข้าถึงรถไม่ได้
+      </p>
 
       {/* เครือข่ายที่จำไว้ */}
       {saved.length > 0 && (
-        <div className="donaus-panel" style={{ padding: '18px', marginBottom: '14px' }}>
-          <h4 style={{ margin: '0 0 12px' }}>เครือข่ายที่รถจำไว้</h4>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <>
+          <span className="ios-caption">เครือข่ายที่รถจำไว้</span>
+          <div className="ios-group is-card">
             {saved.map((s) => (
-              <div
-                key={s.ssid}
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  background: 'rgba(255,255,255,0.04)', padding: '10px 12px', borderRadius: '8px',
-                }}
-              >
-                <span style={{ fontSize: '0.9rem' }}>{s.ssid}</span>
+              <div key={s.ssid} className="ios-row is-tall">
+                <span>{s.ssid}</span>
                 <button
-                  className="donaus-btn danger"
-                  style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                  type="button"
+                  className="btn btn-red btn-sm"
                   onClick={() => forgetNetwork(s.ssid)}
                 >
-                  <Trash2 size={13} /> ลืม
+                  <Trash2 size={14} /> ลืม
                 </button>
               </div>
             ))}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '10px' }}>
+          <p className="ios-note">
             รถจะต่อเครือข่ายที่จำไว้ให้เองอัตโนมัติเมื่อเจอสัญญาณ
-          </div>
-        </div>
+          </p>
+        </>
       )}
 
       {/* เปิดฮอตสปอตเอง */}
-      <div className="donaus-panel" style={{ padding: '18px' }}>
-        <h4 style={{ margin: '0 0 8px' }}>ฮอตสปอตสำรอง</h4>
-        <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: '14px' }}>
+      <span className="ios-caption">ฮอตสปอตสำรอง</span>
+      <div className="ios-group is-card">
+        <p className="wifi-hotspot-text">
           เมื่อรถหาเครือข่ายไม่เจอเกิน 30 วินาที จะเปิดฮอตสปอต{' '}
           <b>{status?.hotspotSsid || 'Rover_Setup'}</b> ให้เองอัตโนมัติ
-          <br />
-          ต่อฮอตสปอตแล้วเข้าเว็บที่ <b>http://{status?.hostname || 'pi-rover'}.local:8000</b> หรือ{' '}
-          <b>http://10.42.0.1:8000</b>
+          {' '}ต่อฮอตสปอตแล้วเข้าเว็บที่ <span className="mono">http://{status?.hostname || 'pi-rover'}.local:8000</span> หรือ{' '}
+          <span className="mono">http://10.42.0.1:8000</span>
         </p>
         <button
-          className="donaus-btn outline"
-          style={{ width: '100%', padding: '12px' }}
+          type="button"
+          className="ios-row-btn"
           onClick={startHotspot}
           disabled={unavailable || status?.mode === 'hotspot' || !!busyMsg}
         >
-          <Radio size={16} /> {status?.mode === 'hotspot' ? 'ฮอตสปอตกำลังทำงาน' : 'เปิดฮอตสปอตเดี๋ยวนี้'}
+          <Radio size={18} /> {status?.mode === 'hotspot' ? 'ฮอตสปอตกำลังทำงาน' : 'เปิดฮอตสปอตเดี๋ยวนี้'}
         </button>
       </div>
     </div>

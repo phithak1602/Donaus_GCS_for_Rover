@@ -1,18 +1,25 @@
 // ==========================================
-// หน้า "ตั้งค่าระบบ" — ข้อความระบบ / คำสั่งควบคุม / พารามิเตอร์ / WiFi
+// หน้า "ตั้งค่าระบบ" — การแสดงผล / ข้อความระบบ / คำสั่งควบคุม / พารามิเตอร์ / WiFi
 // ==========================================
+//
+// หน้าตาแบบแอป Settings ของ iPad: รายการหมวดอยู่ซ้าย เนื้อหาอยู่ขวา
+// มือถือ: เห็นรายการหมวดก่อน แตะแล้วเข้าไปดูทีละหมวด มีปุ่มย้อนกลับ "ตั้งค่า"
 import React, { useState } from 'react';
-import { Activity, HelpCircle, Navigation, Play, RefreshCw, Settings, Sliders, Wifi } from 'lucide-react';
+import {
+  Activity, ChevronLeft, ChevronRight, Navigation, Play, RefreshCw, SlidersHorizontal, Wifi,
+} from 'lucide-react';
 import * as api from '../lib/api';
 import WifiManager from '../components/settings/WifiManager';
 import { useHelpMode } from '../hooks/useHelpMode';
+import { useTheme } from '../hooks/useTheme';
 
+/** หมวดการตั้งค่า — สีของกล่องไอคอนตามดีไซน์ */
 const TABS = [
-  { id: 'display', label: 'การแสดงผล (Display)', icon: Sliders },
-  { id: 'messages', label: 'ข้อความระบบ (Messages)', icon: Activity },
-  { id: 'actions', label: 'คำสั่งควบคุม (Actions)', icon: Play },
-  { id: 'params', label: 'พารามิเตอร์นำทาง (Nav Params)', icon: Navigation },
-  { id: 'wifi', label: 'ตั้งค่า WiFi (WiFi Manager)', icon: Wifi },
+  { id: 'display', label: 'การแสดงผล', icon: SlidersHorizontal, color: '#0A84FF' },
+  { id: 'messages', label: 'ข้อความระบบ', icon: Activity, color: '#8E8E93' },
+  { id: 'actions', label: 'คำสั่งควบคุม', icon: Play, color: '#30A14E' },
+  { id: 'params', label: 'พารามิเตอร์นำทาง', icon: Navigation, color: '#F28C00' },
+  { id: 'wifi', label: 'WiFi ของรถ', icon: Wifi, color: '#0071E3' },
 ];
 
 export function SettingsPage({ systemMessages, pixhawkConnected }) {
@@ -21,32 +28,47 @@ export function SettingsPage({ systemMessages, pixhawkConnected }) {
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('wifi') === 'setup';
   const [tab, setTab] = useState(fromCaptivePortal ? 'wifi' : 'messages');
+  // มือถือ: กำลังดูรายละเอียดของหมวดอยู่ไหม (แท็บเล็ตเห็นทั้งสองฝั่งพร้อมกัน)
+  const [mobileDetail, setMobileDetail] = useState(fromCaptivePortal);
+
+  const active = TABS.find((t) => t.id === tab) || TABS[0];
 
   return (
-    <div className="main-content" style={{ display: 'flex', flexDirection: 'column', padding: '20px', overflowY: 'auto', flex: 1, height: '100%' }}>
-      <div
-        className="settings-container"
-        style={{
-          width: '100%', maxWidth: '1200px', margin: '0 auto', flex: 1,
-          background: 'rgba(30,40,50,0.4)', border: '1px solid var(--panel-border)',
-          borderRadius: '16px', boxShadow: '0 10px 40px rgba(0,0,0,0.5)', overflow: 'hidden',
-        }}
-      >
-        <div className="settings-sidebar">
-          <div
-            className="sidebar-title"
-            style={{ padding: '0 16px', marginBottom: '16px', color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '1px' }}
-          >
-            Pixhawk Config
-          </div>
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={`settings-tab-btn ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
-              <Icon size={16} /> <span>{label}</span>
+    <div className={`main-content settings-page${mobileDetail ? ' is-detail' : ''}`}>
+      <nav className="settings-nav" aria-label="หมวดการตั้งค่า">
+        <h1 className="page-title settings-nav-title">ตั้งค่า</h1>
+        <span className="ios-caption settings-nav-caption">PIXHAWK CONFIG</span>
+        <div className="ios-group is-card settings-nav-group">
+          {TABS.map(({ id, label, icon: Icon, color }) => (
+            <button
+              key={id}
+              type="button"
+              className={`settings-tab-btn${tab === id ? ' active' : ''}`}
+              aria-current={tab === id ? 'page' : undefined}
+              onClick={() => {
+                setTab(id);
+                setMobileDetail(true);
+              }}
+            >
+              <span className="settings-tab-icon" style={{ background: color }} aria-hidden="true">
+                <Icon size={18} className="sw-2" />
+              </span>
+              <span className="settings-tab-label">{label}</span>
+              <ChevronRight size={16} className="settings-tab-chevron" aria-hidden="true" />
             </button>
           ))}
         </div>
+      </nav>
 
-        <div className="settings-content">
+      <div className="settings-content">
+        {/* มือถือ: ปุ่มย้อนกลับไปรายการหมวด */}
+        <div className="settings-back-bar">
+          <button type="button" className="settings-back" onClick={() => setMobileDetail(false)}>
+            <ChevronLeft size={22} className="sw-24" /> ตั้งค่า
+          </button>
+        </div>
+
+        <div className="settings-inner" aria-label={active.label}>
           {tab === 'display' && <DisplayTab />}
           {tab === 'messages' && <MessagesTab systemMessages={systemMessages} />}
           {tab === 'actions' && <ActionsTab pixhawkConnected={pixhawkConnected} />}
@@ -60,85 +82,106 @@ export function SettingsPage({ systemMessages, pixhawkConnected }) {
 
 // ---------------------------------------------------------------------------
 /**
- * แท็บการแสดงผล — ตอนนี้มีเรื่องเดียวคือคำอธิบายในแต่ละแผง
+ * แท็บการแสดงผล — ธีม และคำอธิบายในแต่ละแผง
  *
- * ค่าปริยายคือเก็บคำอธิบายไว้หลังปุ่ม ! เพราะคนที่ใช้ประจำรู้อยู่แล้วว่าแต่ละช่องคืออะไร
+ * ค่าปริยายของคำอธิบายคือเก็บไว้หลังปุ่ม ! เพราะคนที่ใช้ประจำรู้อยู่แล้วว่าแต่ละช่องคืออะไร
  * ส่วนคนใหม่หรือคนที่กลับมาใช้หลังหายไปนาน เปิดโหมดกางทั้งหมดได้ที่นี่
  */
 function DisplayTab() {
   const { always, setAlways } = useHelpMode();
+  const { theme, setTheme } = useTheme();
+
+  const option = (id, label) => (
+    <label className={`theme-opt${theme === id ? ' is-on' : ''}`}>
+      <input
+        type="radio"
+        name="app-theme"
+        className="theme-radio-input"
+        value={id}
+        checked={theme === id}
+        onChange={() => setTheme(id)}
+      />
+      <span className={`theme-preview is-${id}`} aria-hidden="true">
+        <span className="tp-bar" />
+        <span className="tp-card">
+          <span className="tp-line" />
+          <span className="tp-line is-short" />
+          <span className="tp-btn" />
+        </span>
+      </span>
+      <span className="theme-opt-label">{label}</span>
+      <span className="theme-radio" aria-hidden="true" />
+    </label>
+  );
 
   return (
-    <div style={{ maxWidth: '800px' }}>
-      <h2 style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Sliders size={24} color="#38adff" /> การแสดงผล (Display)
-      </h2>
+    <>
+      <h2 className="settings-h2">การแสดงผล</h2>
 
-      <div
-        style={{
-          background: 'rgba(255,255,255,0.03)', border: '1px solid var(--panel-border)',
-          borderRadius: '10px', padding: '16px',
-        }}
-      >
-        <label style={{ display: 'flex', gap: 12, alignItems: 'flex-start', cursor: 'pointer' }}>
+      <span className="ios-caption">ธีม</span>
+      <div className="theme-picker" role="radiogroup" aria-label="ธีม">
+        {option('light', 'สว่าง')}
+        {option('dark', 'มืด')}
+      </div>
+      <p className="ios-note">ธีมที่เลือกจะใช้กับทุกหน้า และจำไว้สำหรับครั้งถัดไป</p>
+
+      <span className="ios-caption">คำอธิบาย</span>
+      <div className="ios-group is-card">
+        <label className="ios-row is-tall settings-switch-row" htmlFor="help-always">
+          <span>แสดงคำอธิบายแบบเต็มทุกแผง</span>
           <input
+            id="help-always"
             type="checkbox"
+            role="switch"
+            className="ios-switch"
             checked={always}
             onChange={(e) => setAlways(e.target.checked)}
-            style={{ marginTop: 4, width: 18, height: 18 }}
           />
-          <span>
-            <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <HelpCircle size={16} color="#38adff" /> แสดงคำอธิบายแบบเต็มทุกแผง
-            </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 6 }}>
-              ปกติคำอธิบายของแต่ละช่องจะถูกเก็บไว้หลังปุ่ม
-              {' '}<b>!</b>{' '}เพื่อให้แผงสั้นและหาช่องที่จะกรอกได้เร็ว
-              <br />เปิดตัวเลือกนี้แล้วคำอธิบายทั้งหมดจะกางออกให้เห็นตลอดเหมือนก่อน
-              {' '}เหมาะกับคนที่เพิ่งเริ่มใช้ หรือกลับมาใช้หลังจากหายไปนาน
-              <br />คำเตือนและตัวเลขสถานะไม่เคยถูกซ่อน ไม่ว่าจะตั้งค่านี้ไว้แบบไหน
-            </div>
-          </span>
         </label>
       </div>
-    </div>
+      <p className="ios-note">
+        ปกติคำอธิบายของแต่ละช่องจะถูกเก็บไว้หลังปุ่ม
+        {' '}<b>!</b>{' '}เพื่อให้แผงสั้นและหาช่องที่จะกรอกได้เร็ว
+        {' '}เปิดตัวเลือกนี้แล้วคำอธิบายทั้งหมดจะกางออกให้เห็นตลอดเหมือนก่อน
+        {' '}เหมาะกับคนที่เพิ่งเริ่มใช้ หรือกลับมาใช้หลังจากหายไปนาน
+        <br />คำเตือนและตัวเลขสถานะไม่เคยถูกซ่อน ไม่ว่าจะตั้งค่านี้ไว้แบบไหน
+      </p>
+    </>
   );
 }
 
 // ---------------------------------------------------------------------------
 function MessagesTab({ systemMessages }) {
-  const severityColor = (s) => {
-    if (s <= 3) return 'var(--accent-red)';
-    if (s === 4) return 'var(--accent-yellow)';
-    if (s === 5) return 'var(--accent-blue)';
-    if (s === 6) return '#58a6ff';
-    return '#8b949e';
+  const severityClass = (s) => {
+    if (s <= 3) return 't-red';
+    if (s === 4) return 't-orange';
+    if (s === 5 || s === 6) return 't-tint';
+    return 't-label2';
   };
 
   return (
-    <div style={{ maxWidth: '800px', height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <h2 style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Activity size={24} color="#38adff" /> ข้อความระบบ (MAVLink Messages)
-      </h2>
-      <div
-        style={{
-          flex: 1, background: '#0d1117', border: '1px solid var(--panel-border)', borderRadius: '8px',
-          padding: '16px', fontFamily: 'monospace', fontSize: '0.85rem', color: '#8b949e', overflowY: 'auto',
-        }}
-      >
-        {systemMessages.length === 0 ? (
-          <div style={{ textAlign: 'center', opacity: 0.5, marginTop: '20px' }}>
-            ยังไม่มีข้อความระบบ (รอเชื่อมต่อหรือรอเหตุการณ์ใหม่)...
-          </div>
-        ) : (
-          systemMessages.map((msg) => (
-            <div key={`msg-${msg.id}`} style={{ color: severityColor(msg.severity), marginBottom: '4px' }}>
-              [{new Date(msg.timestamp * 1000).toLocaleTimeString([], { hour12: false })}] {msg.text}
+    <>
+      <h2 className="settings-h2">ข้อความระบบ</h2>
+      <p className="settings-sub">MAVLink Messages จากบอร์ด</p>
+      {systemMessages.length === 0 ? (
+        <div className="settings-empty">
+          <Activity size={40} className="t-label2" />
+          <div className="settings-empty-title">ยังไม่มีข้อความระบบ</div>
+          <div className="settings-empty-sub">รอการเชื่อมต่อหรือเหตุการณ์ใหม่จากบอร์ด</div>
+        </div>
+      ) : (
+        <div className="settings-messages mono">
+          {systemMessages.map((msg) => (
+            <div key={`msg-${msg.id}`} className={`settings-msg ${severityClass(msg.severity)}`}>
+              <span className="settings-msg-time">
+                [{new Date(msg.timestamp * 1000).toLocaleTimeString([], { hour12: false })}]
+              </span>{' '}
+              {msg.text}
             </div>
-          ))
-        )}
-      </div>
-    </div>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -175,92 +218,76 @@ function ActionsTab({ pixhawkConnected }) {
     HOLD: null,
   };
 
-  const box = { background: 'rgba(255,255,255,0.02)', border: '1px solid var(--panel-border)', borderRadius: '12px', padding: '24px' };
-
   return (
-    <div style={{ width: '100%', maxWidth: '800px' }}>
-      <h2 style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Play size={24} color="var(--accent-yellow)" /> คำสั่งควบคุมรถ (Flight Data Actions)
-      </h2>
+    <>
+      <h2 className="settings-h2">คำสั่งควบคุมรถ</h2>
+      <p className="settings-sub">Flight Data Actions</p>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        <div style={box}>
-          <h4 style={{ marginBottom: '16px', color: 'var(--text-secondary)' }}>สถานะการขับเคลื่อน (Arming)</h4>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-            <button
-              className="donaus-btn"
-              onClick={guard(() => api.sendArm(true), 'สั่ง ARM?\n\nหลังจากนี้รถพร้อมขับเคลื่อนทันทีที่ได้รับคำสั่งเดินหน้า\nตรวจว่ารถอยู่ในที่โล่งและไม่มีใครอยู่ใกล้ก่อน')}
-              style={{ flex: 1, minWidth: '120px', background: 'rgba(0,214,95,0.15)', color: 'var(--accent-green)', borderColor: 'var(--accent-green)', padding: '12px' }}
-            >
-              ARM
-            </button>
-            <button
-              className="donaus-btn"
-              onClick={guard(() => api.sendArm(false))}
-              style={{ flex: 1, minWidth: '120px', background: 'rgba(255,71,87,0.15)', color: 'var(--accent-red)', borderColor: 'var(--accent-red)', padding: '12px' }}
-            >
-              DISARM
-            </button>
-          </div>
-        </div>
-
-        <div style={box}>
-          <h4 style={{ marginBottom: '16px', color: 'var(--text-secondary)' }}>โหมดการทำงาน (Mode)</h4>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-            {['MANUAL', 'HOLD', 'AUTO', 'RTL'].map((m) => (
-              <button key={m} className="donaus-btn" onClick={guard(() => api.sendMode(m), MODE_CONFIRM[m])} style={{ flex: 1, minWidth: '100px', padding: '12px' }}>
-                {m}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={box}>
-          <h4 style={{ marginBottom: '16px', color: 'var(--text-secondary)' }}>สวิตช์ Relay (Relay Switch)</h4>
-          {RELAYS.map((relay) => (
-            <div
-              key={relay.num}
-              style={{
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                background: 'rgba(0,0,0,0.2)', padding: '12px 16px', borderRadius: '8px', marginBottom: '12px',
-              }}
-            >
-              <span>
-                Relay {relay.num} <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>({relay.label})</span>
-              </span>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  className="donaus-btn"
-                  onClick={guard(() => api.sendRelay(relay.num - 1, 1))}
-                  style={{ padding: '6px 12px', background: 'var(--accent-green-dim)', color: 'var(--accent-green)' }}
-                >
-                  High
-                </button>
-                <button
-                  className="donaus-btn"
-                  onClick={guard(() => api.sendRelay(relay.num - 1, 0))}
-                  style={{ padding: '6px 12px', background: 'rgba(255,71,87,0.15)', color: 'var(--accent-red)' }}
-                >
-                  Low
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div style={box}>
-          <h4 style={{ marginBottom: '16px', color: 'var(--text-secondary)' }}>คำสั่งระบบ (System Commands)</h4>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-            <button className="donaus-btn" onClick={guard(() => api.sendSystem('restart_mission'))} style={{ flex: 1, minWidth: '150px', padding: '12px' }}>
-              <Play size={16} /> เริ่มภารกิจใหม่
-            </button>
-            <button className="donaus-btn" onClick={guard(() => api.sendSystem('reboot'))} style={{ flex: 1, minWidth: '150px', padding: '12px' }}>
-              <Settings size={16} /> Reboot Pixhawk
-            </button>
-          </div>
-        </div>
+      <span className="ios-caption">การขับเคลื่อน (Arming)</span>
+      <div className="settings-arm">
+        <button
+          type="button"
+          className="btn btn-green settings-arm-btn"
+          onClick={guard(() => api.sendArm(true), 'สั่ง ARM?\n\nหลังจากนี้รถพร้อมขับเคลื่อนทันทีที่ได้รับคำสั่งเดินหน้า\nตรวจว่ารถอยู่ในที่โล่งและไม่มีใครอยู่ใกล้ก่อน')}
+        >
+          ARM
+        </button>
+        <button
+          type="button"
+          className="btn btn-red settings-arm-btn"
+          onClick={guard(() => api.sendArm(false))}
+        >
+          DISARM
+        </button>
       </div>
-    </div>
+
+      <span className="ios-caption">โหมดการทำงาน</span>
+      <div className="settings-modes">
+        {['MANUAL', 'HOLD', 'AUTO', 'RTL'].map((m) => (
+          <button key={m} type="button" className="settings-mode-btn" onClick={guard(() => api.sendMode(m), MODE_CONFIRM[m])}>
+            {m}
+          </button>
+        ))}
+      </div>
+
+      <span className="ios-caption">สวิตช์ Relay</span>
+      <div className="ios-group is-card">
+        {RELAYS.map((relay) => (
+          <div key={relay.num} className="ios-row settings-relay">
+            <div className="ios-row-main">
+              <div className="settings-relay-name">Relay {relay.num}</div>
+              <div className="ios-row-sub">{relay.label}</div>
+            </div>
+            {/* บอร์ดไม่ส่งสถานะ relay กลับมา จึงเป็นปุ่มสั่งคู่กัน ไม่มีตัวเลือกค้าง */}
+            <div className="seg is-inline settings-relay-seg" role="group" aria-label={`Relay ${relay.num}`}>
+              <button
+                type="button"
+                className="t-green"
+                onClick={guard(() => api.sendRelay(relay.num - 1, 1))}
+              >
+                High
+              </button>
+              <button
+                type="button"
+                onClick={guard(() => api.sendRelay(relay.num - 1, 0))}
+              >
+                Low
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <span className="ios-caption">คำสั่งระบบ</span>
+      <div className="ios-group is-card">
+        <button type="button" className="ios-row-btn settings-cmd" onClick={guard(() => api.sendSystem('restart_mission'))}>
+          <Play size={18} /> เริ่มภารกิจใหม่
+        </button>
+        <button type="button" className="ios-row-btn settings-cmd is-red" onClick={guard(() => api.sendSystem('reboot'))}>
+          <RefreshCw size={18} /> รีบูต Pixhawk (Reboot)
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -271,12 +298,12 @@ const NAV_PARAMS = [
   { name: 'WP_SPEED', label: 'ความเร็วในโหมด AUTO (m/s)', hint: '0 = ใช้ CRUISE_SPEED' },
   { name: 'WP_PIVOT_ANGLE', label: 'มุมที่เริ่มหมุนอยู่กับที่ (°)', hint: 'มุมหักที่มากกว่านี้รถจะหยุดหมุนตัวก่อน' },
   { name: 'WP_OVERSHOOT', label: 'ระยะเบี่ยงที่ยอมรับได้ (ม.)', hint: 'ยิ่งน้อยยิ่งเกาะเส้น แต่ต้องเลี้ยวแรงขึ้น (มีเฉพาะบางเฟิร์มแวร์)' },
-  { name: 'PSC_POS_P', label: 'PSC_POS_P', hint: 'ค่าสูงเกินไปทำให้รถแกว่งซ้าย-ขวา (ค่าแนะนำ 0.2)' },
+  { name: 'PSC_POS_P', label: 'ค่า P ตำแหน่ง', hint: 'ค่าสูงเกินไปทำให้รถแกว่งซ้าย-ขวา (ค่าแนะนำ 0.2)' },
   { name: 'TURN_RADIUS', label: 'รัศมีวงเลี้ยว (ม.)', hint: 'รัศมีวงเลี้ยวจริงของตัวรถ' },
-  { name: 'ATC_STR_RAT_FF', label: 'ATC_STR_RAT_FF', hint: 'Feed-forward ของพวงมาลัย' },
+  { name: 'ATC_STR_RAT_FF', label: 'Feed-forward พวงมาลัย', hint: 'Feed-forward ของพวงมาลัย' },
   // NAVL1_* มีเฉพาะเฟิร์มแวร์ที่ใช้ตัวนำทางแบบ L1
   // Rover รุ่นใหม่ใช้ S-Curve (WP_ACCEL / WP_JERK) จะไม่มีตัวนี้ ระบบจะขึ้นว่าไม่มี
-  { name: 'NAVL1_PERIOD', label: 'NAVL1_PERIOD', hint: 'ค่าน้อย = ไวและแกว่งง่าย, ค่ามาก = นิ่งแต่เข้าเส้นช้า (มีเฉพาะเฟิร์มแวร์แบบ L1)' },
+  { name: 'NAVL1_PERIOD', label: 'คาบ L1', hint: 'ค่าน้อย = ไวและแกว่งง่าย, ค่ามาก = นิ่งแต่เข้าเส้นช้า (มีเฉพาะเฟิร์มแวร์แบบ L1)' },
 ];
 
 function NavParamsTab({ pixhawkConnected }) {
@@ -325,58 +352,51 @@ function NavParamsTab({ pixhawkConnected }) {
   };
 
   return (
-    <div style={{ width: '100%', maxWidth: '800px' }}>
-      <h2 style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Navigation size={24} color="var(--accent-green)" /> พารามิเตอร์นำทาง (Rover Navigation)
-      </h2>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: '20px', fontSize: '0.9rem' }}>
+    <>
+      <h2 className="settings-h2">พารามิเตอร์นำทาง</h2>
+      <p className="settings-sub settings-sub-sm">
         พารามิเตอร์ชุดนี้มีผลกับการเกาะเส้นทางโดยตรง หากรถวิ่งส่าย/เลื้อย ให้ตรวจว่า{' '}
         <b>ระยะห่างระหว่าง waypoint มากกว่า WP_RADIUS อย่างน้อย 3 เท่า</b> และ PSC_POS_P ไม่สูงเกินไป
       </p>
 
-      {readAt && (
-        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-          อ่านล่าสุด {readAt.toLocaleTimeString('th-TH')}
-          {missing.length > 0 && (
-            <span style={{ color: 'var(--accent-yellow)' }}>
-              {' '}· {missing.length} ตัวไม่มีในเฟิร์มแวร์รุ่นนี้ ({missing.join(', ')})
-            </span>
-          )}
-        </div>
-      )}
-
-      <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
-        <button className="donaus-btn" style={{ flex: 1, padding: '12px' }} onClick={read} disabled={busy}>
+      <div className="settings-param-btns">
+        <button type="button" className="btn btn-tint" onClick={read} disabled={busy}>
           <RefreshCw size={16} className={busy ? 'spin' : ''} />
           {busy ? ' กำลังอ่าน...' : ' อ่านค่าจากบอร์ด'}
         </button>
-        <button className="donaus-btn primary" style={{ flex: 1, padding: '12px' }} onClick={write} disabled={busy}>
+        <button type="button" className="btn btn-primary" onClick={write} disabled={busy}>
           เขียนค่าที่แก้ไขลงบอร์ด
         </button>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      {readAt && (
+        <p className="ios-note" style={{ marginBottom: 8 }}>
+          อ่านล่าสุด {readAt.toLocaleTimeString('th-TH')}
+          {missing.length > 0 && (
+            <span className="t-orange">
+              {' '}· {missing.length} ตัวไม่มีในเฟิร์มแวร์รุ่นนี้ ({missing.join(', ')})
+            </span>
+          )}
+        </p>
+      )}
+
+      <div className="ios-group is-card settings-params">
         {NAV_PARAMS.map((p) => (
-          <div
-            key={p.name}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '12px', background: 'rgba(0,0,0,0.2)',
-              padding: '12px 16px', borderRadius: '8px',
-            }}
-          >
-            <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
-                {p.name} <span style={{ color: 'var(--text-secondary)', fontWeight: 400 }}>— {p.label}</span>
+          <div key={p.name} className="ios-row settings-param">
+            <div className="ios-row-main">
+              <div className="settings-param-title">
+                <span className="mono settings-param-id">{p.name}</span>
+                <span className="settings-param-label"> · {p.label}</span>
               </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{p.hint}</div>
+              <div className="ios-row-sub">{p.hint}</div>
             </div>
-            <div style={{ width: '110px', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.8rem' }}>
+            <div className="settings-param-value mono" aria-label="ค่าปัจจุบัน">
               {missing.includes(p.name) ? (
-                <span style={{ color: 'var(--text-secondary)' }}>ไม่มีในบอร์ด</span>
+                <span className="t-label2">ไม่มีในบอร์ด</span>
               ) : values[p.name] === undefined || values[p.name] === null ? (
-                <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                <span className="t-label2">—</span>
               ) : (
-                <span style={{ color: 'var(--accent-blue)', fontSize: '0.95rem' }}>
+                <span className="t-tint">
                   {Number(values[p.name]).toFixed(3)}
                 </span>
               )}
@@ -384,8 +404,8 @@ function NavParamsTab({ pixhawkConnected }) {
             <input
               type="number"
               step="any"
-              className="donaus-input"
-              style={{ width: '110px' }}
+              className="ios-inline-input settings-param-input"
+              aria-label={`ค่าใหม่ของ ${p.name}`}
               placeholder="ค่าใหม่"
               value={edits[p.name] ?? ''}
               onChange={(e) => setEdits({ ...edits, [p.name]: e.target.value })}
@@ -393,7 +413,7 @@ function NavParamsTab({ pixhawkConnected }) {
           </div>
         ))}
       </div>
-    </div>
+    </>
   );
 }
 
