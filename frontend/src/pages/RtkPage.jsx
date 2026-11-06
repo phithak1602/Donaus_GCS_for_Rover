@@ -2,7 +2,7 @@
 // หน้า "การเชื่อมต่อ RTK" — NTRIP / Base Station / Survey-In
 // ==========================================
 import React, { useEffect, useState } from 'react';
-import { Activity, Radio, RefreshCw } from 'lucide-react';
+import { Activity, Check, MapPin, Radio, RefreshCw } from 'lucide-react';
 import * as api from '../lib/api';
 
 /**
@@ -84,20 +84,15 @@ function SurveyDiagnosis({ progress, target }) {
  */
 function ConnectSection({ title, detail, connected, busy, onClick }) {
   return (
-    <div
-      style={{
-        borderTop: '1px solid rgba(255,255,255,0.08)',
-        marginTop: '8px', paddingTop: '16px',
-      }}
-    >
-      <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginBottom: '10px', lineHeight: 1.6 }}>
+    <div className="rtk-connect">
+      <p className="ios-note rtk-note">
         {detail}
-      </div>
+      </p>
       <button
-        className={`donaus-btn ${connected ? 'danger' : 'primary'}`}
+        type="button"
+        className={`btn btn-block rtk-connect-btn ${connected ? 'btn-red' : 'btn-primary'}`}
         onClick={onClick}
         disabled={busy}
-        style={{ width: '100%', padding: '14px', fontSize: '0.95rem', fontWeight: 600 }}
       >
         {busy ? 'กำลังดำเนินการ...' : connected ? 'ตัดการเชื่อมต่อ' : title}
       </button>
@@ -106,7 +101,10 @@ function ConnectSection({ title, detail, connected, busy, onClick }) {
 }
 
 
-export function RtkPage({ telemetry, rtkStatus, setRtkStatus, surveyStatus, setSurveyStatus, surveyProgress, availablePorts, onRefreshPorts }) {
+export function RtkPage({
+  telemetry, rtkStatus, setRtkStatus, surveyStatus, setSurveyStatus, surveyProgress, availablePorts, onRefreshPorts,
+  pixhawkConnected = false, onOpenConnection = null,
+}) {
   const [rtkMode, setRtkMode] = useState('ntrip');
   const [busy, setBusy] = useState(false);
   const [ntrip, setNtrip] = useState({
@@ -229,167 +227,153 @@ export function RtkPage({ telemetry, rtkStatus, setRtkStatus, surveyStatus, setS
     } else alert('Error: ' + data.message);
   };
 
-  return (
-    <div className="main-content" style={{ display: 'flex', flexDirection: 'column', padding: '20px', paddingTop: '40px', overflowY: 'auto', flex: 1, height: '100%' }}>
-      <div
-        style={{
-          background: 'var(--panel-bg)', border: '1px solid var(--panel-border)', borderRadius: '12px',
-          width: '100%', maxWidth: '600px', margin: '0 auto', padding: '24px', boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
-          <Radio size={28} color="var(--accent-yellow)" />
-          <h2 style={{ color: 'var(--text-primary)', margin: 0 }}>ตั้งค่าการเชื่อมต่อ RTK</h2>
-        </div>
+  const connected = rtkStatus === 'connected';
 
-        <div
-          style={{
-            background: rtkStatus === 'connected' ? 'rgba(0,214,95,0.1)' : 'rgba(255,255,255,0.05)',
-            border: `1px solid ${rtkStatus === 'connected' ? 'var(--accent-green)' : 'rgba(255,255,255,0.1)'}`,
-            padding: '16px', borderRadius: '8px', display: 'flex', justifyContent: 'space-between',
-            alignItems: 'center', marginBottom: '24px',
-          }}
-        >
-          <div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>สถานะการเชื่อมต่อ</div>
-            <div style={{ fontSize: '1.2rem', fontWeight: 600, color: rtkStatus === 'connected' ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
-              {rtkStatus === 'connected' ? 'เชื่อมต่อสำเร็จ' : rtkStatus === 'connecting' ? 'กำลังเชื่อมต่อ...' : 'ไม่ได้เชื่อมต่อ'}
+  return (
+    <div className="main-content rtk-page">
+      <div className="rtk-wrap">
+        {/* มือถือ: หัวหน้าแบบสั้น + ปุ่มสถานะบอร์ด (แถบบนซ่อนอยู่) */}
+        <div className="rtk-phone-head">
+          <h1 className="rtk-phone-title">RTK</h1>
+          {onOpenConnection && (
+            <button
+              type="button"
+              className={`conn-btn rtk-phone-conn ${pixhawkConnected ? 'is-online' : 'is-offline'}`}
+              onClick={onOpenConnection}
+              aria-haspopup="dialog"
+            >
+              <span className="conn-dot" aria-hidden="true" />
+              <span>{pixhawkConnected ? 'ออนไลน์' : 'ออฟไลน์'}</span>
+            </button>
+          )}
+        </div>
+        <h1 className="page-title rtk-title">การเชื่อมต่อ RTK</h1>
+        <p className="page-sub">รับค่าปรับแก้ตำแหน่งเพื่อความแม่นยำระดับเซนติเมตร</p>
+
+        <div className={`rtk-status${connected ? ' is-on' : ''}`}>
+          <div className="rtk-status-icon" aria-hidden="true">
+            <Radio size={24} />
+          </div>
+          <div className="rtk-status-text">
+            <div className="rtk-status-label">สถานะการเชื่อมต่อ</div>
+            <div className={`rtk-status-value${connected ? ' t-green' : ''}`}>
+              {connected ? 'เชื่อมต่อสำเร็จ' : rtkStatus === 'connecting' ? 'กำลังเชื่อมต่อ...' : 'ไม่ได้เชื่อมต่อ'}
             </div>
           </div>
           {/* ตอนเชื่อมต่ออยู่ ปุ่มตัดการเชื่อมต่อวางไว้ตรงนี้เพราะใช้ร่วมกันทั้งสองแบบ
               ส่วนปุ่ม "เชื่อมต่อ" ย้ายไปอยู่ท้ายแต่ละแบบ จะได้ไม่กดผิดข้าม */}
-          {rtkStatus === 'connected' ? (
+          {connected ? (
             <button
-              className="donaus-btn danger"
+              type="button"
+              className="btn btn-red"
               onClick={toggleConnection}
               disabled={busy}
-              style={{ padding: '10px 20px', minWidth: '150px' }}
             >
               {busy ? 'กำลังดำเนินการ...' : 'ตัดการเชื่อมต่อ'}
             </button>
           ) : (
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textAlign: 'right', maxWidth: '190px' }}>
-              เลือกวิธีเชื่อมต่อด้านล่าง แล้วกดปุ่มที่ท้ายหัวข้อนั้น
+            <div className="rtk-status-hint">
+              เลือกวิธีด้านล่าง แล้วกดปุ่มเชื่อมต่อที่ท้ายหัวข้อนั้น
             </div>
           )}
         </div>
 
         {rtkInfo?.error && (
-          <div
-            style={{
-              background: 'rgba(255,51,51,0.10)', border: '1px solid var(--accent-red)',
-              borderRadius: '8px', padding: '12px', marginBottom: '16px',
-              color: 'var(--accent-red)', fontSize: '0.85rem',
-            }}
-          >
+          <div className="callout is-red rtk-msg" role="alert">
             <b>เชื่อมต่อไม่สำเร็จ:</b> {rtkInfo.error}
           </div>
         )}
 
         {rtkInfo?.warning && (
-          <div
-            style={{
-              background: 'rgba(255,184,0,0.10)', border: '1px solid var(--accent-yellow)',
-              borderRadius: '8px', padding: '12px', marginBottom: '16px',
-              color: 'var(--accent-yellow)', fontSize: '0.85rem',
-            }}
-          >
+          <div className="callout is-orange rtk-msg">
             {rtkInfo.warning}
           </div>
         )}
 
-        {rtkStatus === 'connected' && rtkInfo?.rtcm && (
-          <div style={{ background: 'rgba(0,0,0,0.2)', padding: '12px 16px', borderRadius: '8px', marginBottom: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px' }}>
-              การส่ง RTCM เข้าบอร์ด
+        {connected && (
+          <>
+            <span className="ios-caption">การส่ง RTCM เข้าบอร์ด</span>
+            <div className="ios-group is-card">
+              {rtkInfo?.rtcm && (
+                <div className="ios-row rtk-row">
+                  <span className="t-green">ส่งแล้ว {rtkInfo.rtcm.sent}</span>
+                  <span className={rtkInfo.rtcm.dropped > 0 ? 't-orange' : 't-label2'}>
+                    ทิ้ง {rtkInfo.rtcm.dropped} ({rtkInfo.rtcm.dropPercent}%)
+                  </span>
+                  {rtkInfo.rtcm.errors > 0 && <span className="t-red">ผิดพลาด {rtkInfo.rtcm.errors}</span>}
+                </div>
+              )}
+              <div className="ios-row rtk-row">
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Activity size={18} className="t-tint" /> ข้อมูลที่ส่งเข้าบอร์ด (Injected)
+                </span>
+                <span className="ios-row-value mono t-tint">
+                  {(telemetry?.rtk_injected_bytes || 0).toLocaleString()} <small style={{ display: 'inline' }}>Bytes</small>
+                </span>
+              </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontFamily: 'monospace' }}>
-              <span style={{ color: 'var(--accent-green)' }}>ส่งแล้ว {rtkInfo.rtcm.sent}</span>
-              <span style={{ color: rtkInfo.rtcm.dropped > 0 ? 'var(--accent-yellow)' : 'var(--text-secondary)' }}>
-                ทิ้ง {rtkInfo.rtcm.dropped} ({rtkInfo.rtcm.dropPercent}%)
-              </span>
-              {rtkInfo.rtcm.errors > 0 && <span style={{ color: 'var(--accent-red)' }}>ผิดพลาด {rtkInfo.rtcm.errors}</span>}
-            </div>
-          </div>
-        )}
-
-        {rtkStatus === 'connected' && (
-          <div
-            style={{
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.2)',
-              padding: '12px 16px', borderRadius: '8px', marginBottom: '24px', border: '1px solid rgba(255,255,255,0.05)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Activity size={18} color="var(--accent-blue)" />
-              <span style={{ fontSize: '0.9rem', color: '#94a3b8' }}>ข้อมูลที่ส่งเข้าบอร์ด (Injected):</span>
-            </div>
-            <span style={{ fontFamily: 'monospace', color: 'var(--accent-blue)', fontWeight: 'bold', fontSize: '1.1rem' }}>
-              {(telemetry?.rtk_injected_bytes || 0).toLocaleString()}{' '}
-              <span style={{ fontSize: '0.8rem', fontWeight: 'normal', color: 'var(--text-secondary)' }}>Bytes</span>
-            </span>
-          </div>
+          </>
         )}
 
         {/* เลือกวิธีเชื่อมต่อ — เลือกได้อย่างเดียวเท่านั้น */}
-        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>
-          เลือกวิธีรับค่าปรับแก้ (ใช้ได้ครั้งละหนึ่งวิธี)
-        </div>
-        <div className="tool-grid" style={{ marginBottom: '20px' }}>
+        <span className="ios-caption">วิธีรับค่าปรับแก้ · ใช้ได้ครั้งละหนึ่งวิธี</span>
+        <div className="seg is-tall" role="tablist" aria-label="วิธีรับค่าปรับแก้">
           <button
-            className={`donaus-btn ${rtkMode === 'ntrip' ? 'active' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={rtkMode === 'ntrip'}
+            className={rtkMode === 'ntrip' ? 'is-on' : ''}
             onClick={() => setRtkMode('ntrip')}
-            disabled={rtkStatus === 'connected'}
-            style={{ opacity: rtkStatus === 'connected' && rtkMode !== 'ntrip' ? 0.35 : 1 }}
+            disabled={connected}
           >
-            ผ่านระบบกรมที่ดิน (NTRIP)
+            ระบบกรมที่ดิน (NTRIP)
           </button>
           <button
-            className={`donaus-btn ${rtkMode === 'base' ? 'active' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={rtkMode === 'base'}
+            className={rtkMode === 'base' ? 'is-on' : ''}
             onClick={() => setRtkMode('base')}
-            disabled={rtkStatus === 'connected'}
-            style={{ opacity: rtkStatus === 'connected' && rtkMode !== 'base' ? 0.35 : 1 }}
+            disabled={connected}
           >
-            ผ่าน Base Station (Local)
+            Base Station (Local)
           </button>
         </div>
 
         {rtkMode === 'ntrip' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>
+          <div className="rtk-section">
+            <p className="ios-note rtk-note">
               กรอกข้อมูลบัญชี NTRIP จากกรมที่ดิน (CORS Network) เพื่อรับค่าปรับแก้ความแม่นยำระดับเซนติเมตร
             </p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <TextField label="Host / IP Address" value={ntrip.host} onChange={(v) => setNtrip({ ...ntrip, host: v })} placeholder="เช่น caster.example.com" />
-              <TextField label="Port" value={ntrip.port} onChange={(v) => setNtrip({ ...ntrip, port: v })} placeholder="เช่น 2106" />
-            </div>
-            <TextField label="Mountpoint" value={ntrip.mountpoint} onChange={(v) => setNtrip({ ...ntrip, mountpoint: v })} placeholder="เช่น MOUNTPOINT" />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <TextField label="Username" value={ntrip.username} onChange={(v) => setNtrip({ ...ntrip, username: v })} placeholder="ชื่อผู้ใช้งาน" />
-              <TextField label="Password" type="password" value={ntrip.password} onChange={(v) => setNtrip({ ...ntrip, password: v })} placeholder="รหัสผ่าน" />
+            <div className="ios-group is-card rtk-form">
+              <TextField id="ntrip-host" label="Host / IP" value={ntrip.host} onChange={(v) => setNtrip({ ...ntrip, host: v })} placeholder="เช่น caster.example.com" />
+              <TextField id="ntrip-port" label="Port" value={ntrip.port} onChange={(v) => setNtrip({ ...ntrip, port: v })} placeholder="เช่น 2106" inputMode="numeric" />
+              <TextField id="ntrip-mount" label="Mountpoint" value={ntrip.mountpoint} onChange={(v) => setNtrip({ ...ntrip, mountpoint: v })} placeholder="เช่น MOUNTPOINT" />
+              <TextField id="ntrip-user" label="Username" value={ntrip.username} onChange={(v) => setNtrip({ ...ntrip, username: v })} placeholder="ชื่อผู้ใช้งาน" />
+              <TextField id="ntrip-pass" label="Password" type="password" value={ntrip.password} onChange={(v) => setNtrip({ ...ntrip, password: v })} placeholder="รหัสผ่าน" />
             </div>
 
             <ConnectSection
-              title="เชื่อมต่อผ่านระบบกรมที่ดิน (NTRIP)"
+              title="เชื่อมต่อผ่าน NTRIP"
               detail="ต้องมีอินเทอร์เน็ต และรับค่าปรับแก้จากเซิร์ฟเวอร์ CORS"
-              connected={rtkStatus === 'connected'}
+              connected={connected}
               busy={busy}
               onClick={toggleConnection}
             />
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
-              ตั้งค่าการเชื่อมต่อเสาสัญญาณ Base Station (Local)
+          <div className="rtk-section">
+            <p className="ios-note rtk-note">
+              รับค่าปรับแก้จากเสาสัญญาณ Base Station ของคุณเอง (Local)
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
-              <div className="form-group">
-                <span className="form-label">COM Port</span>
-                <div style={{ display: 'flex', gap: '8px' }}>
+            <div className="ios-group is-card rtk-form">
+              <div className="ios-row rtk-field">
+                <label htmlFor="base-port" className="rtk-field-label">COM Port</label>
+                <div className="rtk-field-ctrl">
                   <select
-                    className="donaus-input"
-                    style={{ flex: 1, padding: '10px', appearance: 'auto', background: 'rgba(255,255,255,0.05)' }}
+                    id="base-port"
+                    className="ios-input rtk-select"
                     value={baseCfg.port}
                     onChange={(e) => setBaseCfg({ ...baseCfg, port: e.target.value })}
                   >
@@ -403,181 +387,184 @@ export function RtkPage({ telemetry, rtkStatus, setRtkStatus, surveyStatus, setS
                       <option value="">ค้นหาพอร์ต...</option>
                     )}
                   </select>
-                  <button className="donaus-btn" style={{ padding: '10px', background: 'rgba(255,255,255,0.1)' }} onClick={onRefreshPorts} title="ค้นหาพอร์ต">
-                    <RefreshCw size={16} />
+                  <button type="button" className="icon-btn" onClick={onRefreshPorts} title="ค้นหาพอร์ต" aria-label="ค้นหาพอร์ตใหม่">
+                    <RefreshCw size={18} className="sw-2" />
                   </button>
                 </div>
               </div>
-              <div className="form-group">
-                <span className="form-label">Baud Rate</span>
-                <select
-                  className="donaus-input"
-                  style={{ width: '100%', padding: '10px', appearance: 'auto', background: 'rgba(255,255,255,0.05)' }}
-                  value={baseCfg.baudrate}
-                  onChange={(e) => setBaseCfg({ ...baseCfg, baudrate: e.target.value })}
-                >
-                  {['9600', '38400', '57600', '115200', '230400'].map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
+              <div className="ios-row rtk-field">
+                <label htmlFor="base-baud" className="rtk-field-label">Baud Rate</label>
+                <div className="rtk-field-ctrl">
+                  <select
+                    id="base-baud"
+                    className="ios-input rtk-select"
+                    value={baseCfg.baudrate}
+                    onChange={(e) => setBaseCfg({ ...baseCfg, baudrate: e.target.value })}
+                  >
+                    {['9600', '38400', '57600', '115200', '230400'].map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 
-            <div style={{ borderTop: '1px solid var(--panel-border)', paddingTop: '16px' }}>
-              <h4 style={{ color: 'var(--text-primary)', marginBottom: '12px', fontSize: '0.95rem' }}>การกำหนดพิกัดเสา Base Station</h4>
-              <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-                <button className={`donaus-btn ${basePosMode === 'survey' ? 'active' : ''}`} style={{ flex: 1, padding: '8px' }} onClick={() => setBasePosMode('survey')}>
-                  Survey-In
-                </button>
-                <button className={`donaus-btn ${basePosMode === 'fixed' ? 'active' : ''}`} style={{ flex: 1, padding: '8px' }} onClick={() => setBasePosMode('fixed')}>
-                  Fixed Position
-                </button>
-              </div>
+            <span className="ios-caption">การกำหนดพิกัดเสา Base Station</span>
+            <div className="seg" role="group" aria-label="วิธีกำหนดพิกัดเสา">
+              <button type="button" className={basePosMode === 'survey' ? 'is-on' : ''} aria-pressed={basePosMode === 'survey'} onClick={() => setBasePosMode('survey')}>
+                Survey-In
+              </button>
+              <button type="button" className={basePosMode === 'fixed' ? 'is-on' : ''} aria-pressed={basePosMode === 'fixed'} onClick={() => setBasePosMode('fixed')}>
+                Fixed Position
+              </button>
+            </div>
 
-              {basePosMode === 'survey' ? (
-                <div style={{ background: 'rgba(255,255,255,0.03)', padding: '16px', borderRadius: '8px', border: '1px solid var(--panel-border)' }}>
-                  <div style={{ marginBottom: '20px', backgroundColor: '#1A1A24', padding: '15px', borderRadius: '8px', borderLeft: '4px solid #00F0FF' }}>
-                    <div style={{ fontSize: '0.9rem', color: '#8F8F9D', marginBottom: '5px' }}>📍 พิกัด Base Station ที่ใช้งานอยู่ปัจจุบัน</div>
-                    {telemetry.base_station ? (
-                      <div style={{ color: '#FFF', fontSize: '0.95rem', display: 'flex', flexWrap: 'wrap', gap: '15px' }}>
-                        <span><strong>Lat:</strong> {telemetry.base_station.lat}</span>
-                        <span><strong>Lng:</strong> {telemetry.base_station.lng}</span>
-                        <span><strong>Alt:</strong> {telemetry.base_station.alt}m</span>
-                      </div>
-                    ) : (
-                      <div style={{ color: '#FF4C4C', fontSize: '0.95rem' }}>ยังไม่มีพิกัด / ปิดการทำงาน (โหมด Idle)</div>
-                    )}
+            {basePosMode === 'survey' ? (
+              <div className="rtk-sub">
+                <div className="rtk-current">
+                  <div className="rtk-current-title">
+                    <MapPin size={14} /> พิกัด Base Station ที่ใช้งานอยู่ปัจจุบัน
                   </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-                    <div>
-                      <span className="form-label" style={{ fontSize: '0.75rem' }}>เป้าหมายความแม่นยำ (ม.)</span>
-                      <input
-                        type="number" className="donaus-input" step="0.1" disabled={surveyStatus !== 'idle'}
-                        value={surveyConfig.targetAccuracy}
-                        onChange={(e) => setSurveyConfig({ ...surveyConfig, targetAccuracy: parseFloat(e.target.value) })}
-                      />
+                  {telemetry.base_station ? (
+                    <div className="rtk-current-coords mono">
+                      <span><strong>Lat:</strong> {telemetry.base_station.lat}</span>
+                      <span><strong>Lng:</strong> {telemetry.base_station.lng}</span>
+                      <span><strong>Alt:</strong> {telemetry.base_station.alt}m</span>
                     </div>
-                    <div>
-                      <span className="form-label" style={{ fontSize: '0.75rem' }}>เวลารอขั้นต่ำ (วินาที)</span>
-                      <input
-                        type="number" className="donaus-input" disabled={surveyStatus !== 'idle'}
-                        value={surveyConfig.targetDuration}
-                        onChange={(e) => setSurveyConfig({ ...surveyConfig, targetDuration: parseInt(e.target.value, 10) })}
-                      />
-                    </div>
-                  </div>
-
-                  {(surveyStatus !== 'idle' || telemetry.base_station) && (
-                    <div style={{ marginBottom: '16px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem' }}>
-                        <span style={{ color: 'var(--text-secondary)' }}>สถานะการค้นหา:</span>
-                        <span style={{ color: surveyStatus === 'valid' ? 'var(--accent-green)' : 'var(--accent-yellow)', fontWeight: 'bold' }}>
-                          {surveyStatus === 'valid' ? '✓ ค้นหาเสร็จสิ้น' : surveyStatus === 'running' ? 'กำลังค้นหาพิกัด...' : 'ไม่ได้ค้นหา'}
-                        </span>
-                      </div>
-
-                      {surveyStatus !== 'idle' && (
-                        <>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem' }}>
-                            <span style={{ color: 'var(--text-secondary)' }}>
-                              ข้อมูล (Obs): <span style={{ color: 'var(--accent-blue)', fontWeight: 'bold' }}>{surveyProgress.sats}</span>
-                            </span>
-                            <span style={{ color: 'var(--text-secondary)' }}>
-                              ความแม่นยำ:{' '}
-                              <span style={{ color: surveyProgress.accuracy <= surveyConfig.targetAccuracy ? 'var(--accent-green)' : 'var(--accent-yellow)', fontWeight: 'bold' }}>
-                                {surveyProgress.accuracy.toFixed(2)}m
-                              </span>
-                            </span>
-                            <span style={{ color: 'var(--text-secondary)' }}>
-                              เวลา:{' '}
-                              <span style={{ color: surveyProgress.duration >= surveyConfig.targetDuration ? 'var(--accent-green)' : 'var(--text-primary)', fontWeight: 'bold' }}>
-                                {surveyProgress.duration}s
-                              </span>
-                            </span>
-                          </div>
-
-                          <div style={{ fontSize: '0.8rem', padding: '8px', background: 'rgba(0,0,0,0.2)', borderRadius: '4px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            <span style={{ color: 'var(--text-secondary)' }}>Lat: <span style={{ color: 'var(--text-primary)' }}>{surveyProgress.lat}</span></span>
-                            <span style={{ color: 'var(--text-secondary)' }}>Lng: <span style={{ color: 'var(--text-primary)' }}>{surveyProgress.lng}</span></span>
-                            <span style={{ color: 'var(--text-secondary)' }}>Alt: <span style={{ color: 'var(--text-primary)' }}>{surveyProgress.alt}m</span></span>
-                          </div>
-
-                          <div style={{ width: '100%', height: '6px', background: 'rgba(255,255,255,0.1)', borderRadius: '3px', overflow: 'hidden' }}>
-                            <div
-                              style={{
-                                height: '100%',
-                                background: surveyStatus === 'valid' ? 'var(--accent-green)' : 'var(--accent-blue)',
-                                width: `${Math.min(100, (surveyProgress.duration / surveyConfig.targetDuration) * 100)}%`,
-                                transition: 'width 1s linear',
-                              }}
-                            />
-                          </div>
-                        </>
-                      )}
-                    </div>
+                  ) : (
+                    <div className="t-red">ยังไม่มีพิกัด / ปิดการทำงาน (โหมด Idle)</div>
                   )}
+                </div>
 
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {surveyStatus === 'idle' ? (
+                <div className="ios-group is-card rtk-form">
+                  <div className="ios-row rtk-field">
+                    <label htmlFor="survey-acc" className="rtk-field-label">เป้าหมายความแม่นยำ (ม.)</label>
+                    <input
+                      id="survey-acc"
+                      type="number" className="rtk-input" step="0.1" disabled={surveyStatus !== 'idle'}
+                      value={surveyConfig.targetAccuracy}
+                      onChange={(e) => setSurveyConfig({ ...surveyConfig, targetAccuracy: parseFloat(e.target.value) })}
+                    />
+                  </div>
+                  <div className="ios-row rtk-field">
+                    <label htmlFor="survey-dur" className="rtk-field-label">เวลารอขั้นต่ำ (วินาที)</label>
+                    <input
+                      id="survey-dur"
+                      type="number" className="rtk-input" disabled={surveyStatus !== 'idle'}
+                      value={surveyConfig.targetDuration}
+                      onChange={(e) => setSurveyConfig({ ...surveyConfig, targetDuration: parseInt(e.target.value, 10) })}
+                    />
+                  </div>
+                </div>
+
+                {(surveyStatus !== 'idle' || telemetry.base_station) && (
+                  <div className="rtk-survey">
+                    <div className="rtk-survey-row">
+                      <span className="t-label2">สถานะการค้นหา:</span>
+                      <span className={surveyStatus === 'valid' ? 't-green' : 't-orange'} style={{ fontWeight: 600 }}>
+                        {surveyStatus === 'valid' ? (
+                          <><Check size={14} style={{ verticalAlign: -2 }} /> ค้นหาเสร็จสิ้น</>
+                        ) : surveyStatus === 'running' ? 'กำลังค้นหาพิกัด...' : 'ไม่ได้ค้นหา'}
+                      </span>
+                    </div>
+
+                    {surveyStatus !== 'idle' && (
                       <>
-                        <button className="donaus-btn primary" style={{ flex: 1, padding: '10px', minWidth: '150px' }} onClick={startSurveyIn}>
-                          เริ่ม Survey-In ใหม่
-                        </button>
-                        {telemetry.base_station && (
-                          <button className="donaus-btn danger" style={{ flex: 1, padding: '10px', minWidth: '150px' }} onClick={cancelSurveyIn}>
-                            ล้างข้อมูลบอร์ด (Reset)
-                          </button>
-                        )}
-                      </>
-                    ) : surveyStatus === 'running' ? (
-                      <>
-                        <button className="donaus-btn danger" style={{ flex: 1, padding: '10px', minWidth: '150px' }} onClick={cancelSurveyIn}>
-                          หยุดและล้างบอร์ด
-                        </button>
-                        {telemetry.base_station && (
-                          <button className="donaus-btn" style={{ flex: 1, padding: '10px', minWidth: '150px' }} onClick={revertBase}>
-                            หยุดและใช้พิกัดเดิม
-                          </button>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <button className="donaus-btn" style={{ flex: 1, padding: '10px', minWidth: '150px' }} onClick={startSurveyIn}>
-                          เริ่ม Survey ใหม่
-                        </button>
-                        <button className="donaus-btn primary" style={{ flex: 1, padding: '10px', minWidth: '150px' }} onClick={forceUsePosition}>
-                          บังคับใช้พิกัดนี้ / Use Position
-                        </button>
+                        <div className="rtk-survey-row">
+                          <span className="t-label2">
+                            ข้อมูล (Obs): <b className="t-tint">{surveyProgress.sats}</b>
+                          </span>
+                          <span className="t-label2">
+                            ความแม่นยำ:{' '}
+                            <b className={surveyProgress.accuracy <= surveyConfig.targetAccuracy ? 't-green' : 't-orange'}>
+                              {surveyProgress.accuracy.toFixed(2)}m
+                            </b>
+                          </span>
+                          <span className="t-label2">
+                            เวลา:{' '}
+                            <b className={surveyProgress.duration >= surveyConfig.targetDuration ? 't-green' : ''}>
+                              {surveyProgress.duration}s
+                            </b>
+                          </span>
+                        </div>
+
+                        <div className="rtk-survey-coords mono">
+                          <span>Lat: {surveyProgress.lat}</span>
+                          <span>Lng: {surveyProgress.lng}</span>
+                          <span>Alt: {surveyProgress.alt}m</span>
+                        </div>
+
+                        <div className="progress">
+                          <span
+                            style={{
+                              background: surveyStatus === 'valid' ? 'var(--green)' : 'var(--tint-fill)',
+                              width: `${Math.min(100, (surveyProgress.duration / surveyConfig.targetDuration) * 100)}%`,
+                              transition: 'width 1s linear',
+                            }}
+                          />
+                        </div>
                       </>
                     )}
                   </div>
+                )}
+
+                <div className="rtk-btns">
+                  {surveyStatus === 'idle' ? (
+                    <>
+                      <button type="button" className="btn btn-primary" onClick={startSurveyIn}>
+                        เริ่ม Survey-In ใหม่
+                      </button>
+                      {telemetry.base_station && (
+                        <button type="button" className="btn btn-red" onClick={cancelSurveyIn}>
+                          ล้างข้อมูลบอร์ด (Reset)
+                        </button>
+                      )}
+                    </>
+                  ) : surveyStatus === 'running' ? (
+                    <>
+                      <button type="button" className="btn btn-red" onClick={cancelSurveyIn}>
+                        หยุดและล้างบอร์ด
+                      </button>
+                      {telemetry.base_station && (
+                        <button type="button" className="btn" onClick={revertBase}>
+                          หยุดและใช้พิกัดเดิม
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="btn" onClick={startSurveyIn}>
+                        เริ่ม Survey ใหม่
+                      </button>
+                      <button type="button" className="btn btn-primary" onClick={forceUsePosition}>
+                        บังคับใช้พิกัดนี้ / Use Position
+                      </button>
+                    </>
+                  )}
                 </div>
-              ) : (
-                <div style={{ background: 'rgba(255,255,255,0.03)', padding: '16px', borderRadius: '8px', border: '1px solid var(--panel-border)' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-                    <TextField label="ละติจูด (Lat)" small value={fixedPos.lat} onChange={(v) => setFixedPos({ ...fixedPos, lat: v })} />
-                    <TextField label="ลองจิจูด (Lng)" small value={fixedPos.lng} onChange={(v) => setFixedPos({ ...fixedPos, lng: v })} />
-                  </div>
-                  <div style={{ marginBottom: '16px' }}>
-                    <TextField label="ความสูง (Alt / เมตร)" small value={fixedPos.alt} onChange={(v) => setFixedPos({ ...fixedPos, alt: v })} />
-                  </div>
-                  <button className="donaus-btn primary" style={{ width: '100%', padding: '10px', marginBottom: '8px' }} onClick={applyFixedPos}>
-                    ใช้พิกัดที่กรอกด้านบน
-                  </button>
-                  <button className="donaus-btn outline" style={{ width: '100%', padding: '10px' }} onClick={forceUsePosition}>
-                    ใช้พิกัดจาก Survey ล่าสุดแทน
-                  </button>
+              </div>
+            ) : (
+              <div className="rtk-sub">
+                <div className="ios-group is-card rtk-form">
+                  <TextField id="fixed-lat" label="ละติจูด (Lat)" value={fixedPos.lat} onChange={(v) => setFixedPos({ ...fixedPos, lat: v })} />
+                  <TextField id="fixed-lng" label="ลองจิจูด (Lng)" value={fixedPos.lng} onChange={(v) => setFixedPos({ ...fixedPos, lng: v })} />
+                  <TextField id="fixed-alt" label="ความสูง (Alt / เมตร)" value={fixedPos.alt} onChange={(v) => setFixedPos({ ...fixedPos, alt: v })} />
                 </div>
-              )}
-            </div>
+                <button type="button" className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={applyFixedPos}>
+                  ใช้พิกัดที่กรอกด้านบน
+                </button>
+                <button type="button" className="btn btn-tint btn-block" style={{ marginTop: 8 }} onClick={forceUsePosition}>
+                  ใช้พิกัดจาก Survey ล่าสุดแทน
+                </button>
+              </div>
+            )}
 
             <ConnectSection
-              title="เชื่อมต่อผ่าน Base Station (Local)"
+              title="เชื่อมต่อผ่าน Base Station"
               detail="ใช้เสาฐานที่เสียบกับเครื่องนี้ ไม่ต้องมีอินเทอร์เน็ต — ต้อง Survey-In หรือใส่พิกัดคงที่ก่อน"
-              connected={rtkStatus === 'connected'}
+              connected={connected}
               busy={busy}
               onClick={toggleConnection}
             />
@@ -588,12 +575,19 @@ export function RtkPage({ telemetry, rtkStatus, setRtkStatus, surveyStatus, setS
   );
 }
 
-const TextField = ({ label, value, onChange, placeholder, type = 'text', small }) => (
-  <div>
-    <span className="form-label" style={small ? { fontSize: '0.75rem' } : undefined}>
-      {label}
-    </span>
-    <input type={type} className="donaus-input" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
+/** แถวกรอกแบบ iOS: ชื่อช่องซ้าย · ช่องกรอกชิดขวา (มือถือเรียงบน-ล่าง) */
+const TextField = ({ id, label, value, onChange, placeholder, type = 'text', inputMode }) => (
+  <div className="ios-row rtk-field">
+    <label htmlFor={id} className="rtk-field-label">{label}</label>
+    <input
+      id={id}
+      type={type}
+      className="rtk-input"
+      placeholder={placeholder}
+      value={value}
+      inputMode={inputMode}
+      onChange={(e) => onChange(e.target.value)}
+    />
   </div>
 );
 

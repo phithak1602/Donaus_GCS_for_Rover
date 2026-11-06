@@ -1348,6 +1348,99 @@ textarea.ios-input.is-compact { height: auto; }
 .rows-warn { display: flex; gap: 6px; margin-top: 6px; font-size: 12px; line-height: 1.45; }
 
 /* ==========================================================================
+   หน้า "การเชื่อมต่อ RTK" — ฟอร์มกลางจอ กว้างสูงสุด 620px
+   ========================================================================== */
+.rtk-page { flex: 1 1 auto; min-height: 0; overflow-y: auto; background: var(--bg); }
+.rtk-wrap { max-width: 620px; margin: 0 auto; padding: 28px 24px 40px; }
+.page-title { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.2; }
+.page-sub { margin: 4px 0 20px; font-size: 15px; color: var(--label2); }
+.rtk-phone-head { display: none; }
+
+.rtk-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.rtk-status-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--label);
+}
+.rtk-status.is-on .rtk-status-icon { background: var(--green-soft); color: var(--green); }
+.rtk-status-text { flex: 1 1 auto; min-width: 0; }
+.rtk-status-label { font-size: 13px; color: var(--label2); }
+.rtk-status-value { font-size: 20px; font-weight: 600; }
+.rtk-status-hint { max-width: 200px; font-size: 13px; color: var(--label2); text-align: right; }
+.rtk-msg { margin-top: 12px; }
+.rtk-row { min-height: 48px; font-size: 14px; flex-wrap: wrap; }
+
+.rtk-section .rtk-note { margin: 12px 4px 8px; font-size: 13px; }
+.rtk-form .rtk-field { min-height: 52px; padding: 0 16px; }
+.rtk-field-label { flex: none; min-width: 150px; white-space: nowrap; font-size: 16px; color: var(--label); }
+.rtk-field-ctrl { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.rtk-field-ctrl .icon-btn { width: 40px; height: 40px; border-radius: 12px; }
+.rtk-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: 16px;
+  text-align: right;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.rtk-input::-webkit-outer-spin-button,
+.rtk-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.rtk-input::placeholder { color: var(--label2); opacity: 0.7; }
+.rtk-input:focus { color: var(--tint); }
+.rtk-input:disabled { color: var(--label2); }
+.rtk-select { flex: 1 1 auto; min-width: 0; min-height: 40px; font-size: 15px; }
+
+.rtk-connect { margin-top: 8px; }
+.rtk-connect-btn { min-height: 52px; border-radius: 14px; font-size: 17px; }
+.rtk-sub { margin-top: 12px; }
+.rtk-current { margin-bottom: 12px; padding: 14px 16px; border-radius: 14px; background: var(--card); font-size: 14px; }
+.rtk-current-title { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 13px; color: var(--label2); }
+.rtk-current-coords { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.rtk-survey { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: var(--card); }
+.rtk-survey-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font-size: 14px; }
+.rtk-survey-coords { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--tile); font-size: 13px; }
+.rtk-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.rtk-btns > .btn { flex: 1 1 150px; }
+
+@media (max-width: 767px) {
+  .rtk-wrap { padding: 18px 16px 24px; }
+  .rtk-phone-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .rtk-phone-title { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.4px; }
+  .rtk-phone-conn { height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13px; }
+  .rtk-title { display: none; }
+  .rtk-page .page-sub { margin: 2px 0 16px; font-size: 14px; }
+  .rtk-status { padding: 14px; border-radius: 14px; }
+  .rtk-status-icon { width: 40px; height: 40px; border-radius: 10px; }
+  .rtk-status-value { font-size: 17px; }
+  .rtk-status-hint { display: none; }
+  /* ฟอร์มเรียงบน-ล่าง: ชื่อช่องเล็กด้านบน ช่องกรอกเต็มแถว */
+  .rtk-form .rtk-field { flex-direction: column; align-items: stretch; gap: 2px; min-height: 0; padding: 8px 14px; }
+  .rtk-field-label { min-width: 0; white-space: normal; font-size: 12px; color: var(--label2); }
+  .rtk-input { height: 30px; text-align: left; }
+  .rtk-select { min-height: 36px; }
+  .rtk-connect-btn { min-height: 50px; font-size: 16px; }
+}
+
+/* ==========================================================================
    ปุ่มลอยบนแผนที่: ไปตำแหน่งรถ (ล่างซ้ายเป็นค่าหลัก — หน้าวางแผน)
    ========================================================================== */
 .locate-btn-wrapper {
