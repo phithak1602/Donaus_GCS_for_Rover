@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, Marker, Polygon, Polyline } from 'react-leaflet';
 import * as turf from '@turf/turf';
 import {
-  MapPin, Menu, Navigation, Pencil, Route, X, Map as MapIcon,
+  ArrowRight, Folder, MapPin, PanelRightOpen, Search, X,
 } from 'lucide-react';
 
 import { DEFAULT_CENTER } from '../config';
@@ -63,6 +63,10 @@ import { useShapeDrawing } from '../hooks/useShapeDrawing';
 export function PlannerPage({
   plan, telemetry, pixhawkConnected, mapOffset, setMapOffset, board,
   extraLayers = null, extraPanels = null, beforeUpload = null, turnLimitDeg = null,
+  // แผงเครื่องมือเสริมที่ไปอยู่ในแท็บ "เส้นทาง" (โหมดพ่วงใช้วางแผงแถวขนาน)
+  extraToolPanels = null,
+  // เปิดหน้าต่างเชื่อมต่อบอร์ด (ปุ่ม "เชื่อมต่อ" ในแท็บส่งไปรถ)
+  onOpenConnection = null,
   // ครึ่งความกว้างของส่วนที่กว้างที่สุดในขบวน — ใช้เตือนว่าระยะเผื่อพอไหม
   // หน้าวางแผนปกติไม่มีพ่วง จึงไม่ส่งมา แล้วคำเตือนก็ไม่ขึ้น
   trainHalfWidthM = 0,
@@ -128,6 +132,11 @@ export function PlannerPage({
   const [warpTarget, setWarpTarget] = useState(null);
 
   const [showPanel, setShowPanel] = useState(true);
+  // แท็บของแผงวางแผน และช่องท้ายแผงที่ปุ่มหลักของแต่ละแท็บไปอยู่ (การแสดงผลอย่างเดียว)
+  const [panelTab, setPanelTab] = useState('route');
+  const [footRoute, setFootRoute] = useState(null);
+  const [footTurns, setFootTurns] = useState(null);
+  const [footSend, setFootSend] = useState(null);
   const [showMissionManager, setShowMissionManager] = useState(false);
   const [serverMissions, setServerMissions] = useState([]);
   const [guideData, setGuideData] = useState({});
@@ -636,54 +645,122 @@ export function PlannerPage({
     draw.setSelectedShape(shape);
   };
 
-  return (
-    <div className="donaus-content" style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
-      {/* แถบพิกัดเมาส์ + วาร์ปไปยังพิกัด */}
-      <div
-        style={{
-          position: 'absolute', top: '10px', left: '10px', zIndex: 1000,
-          display: 'flex', alignItems: 'center', gap: '8px',
-          background: 'rgba(15,23,42,0.4)', backdropFilter: 'blur(4px)',
-          borderRadius: '20px', padding: '4px 12px', border: '1px solid rgba(255,255,255,0.1)',
+  // ---- แผงวางแผน (การแสดงผลอย่างเดียว) ----
+  const panelTabs = trainGeo
+    ? [
+      { id: 'route', label: 'เส้นทาง' },
+      { id: 'turns', label: 'ลดจุดหมุน' },
+      { id: 'tow', label: 'พ่วงท้าย' },
+      { id: 'send', label: 'ส่งไปรถ' },
+    ]
+    : [
+      { id: 'route', label: 'เส้นทาง' },
+      { id: 'tools', label: 'เครื่องมือ' },
+      { id: 'send', label: 'ส่งไปรถ' },
+    ];
+
+  /** บรรทัดรองใต้หัวแผง — บอกว่าตอนนี้มีอะไรอยู่บนแผนที่แล้วบ้าง */
+  const planSubtitle = plan.rawWaypoints.length > 0
+    ? `เส้นทาง ${plan.rawWaypoints.length} จุด${plan.savedPolygon.length >= 3 ? ' · มีพื้นที่แล้ว' : ''}`
+    : plan.savedPolygon.length >= 3
+      ? 'มีพื้นที่แล้ว · กดคำนวณเส้นทาง'
+      : 'ยังไม่มีแปลง · วาดพื้นที่หรือโหลดแปลง';
+
+  /** แก้ไขเส้นทางเอง — หน้าปกติอยู่แท็บเครื่องมือ หน้าโหมดพ่วงอยู่แท็บลดจุดหมุน */
+  const pathEditPanel = (
+    <PathEditSection
+      edit={pathEdit}
+      pivotAngleDeg={Number(board?.params?.WP_PIVOT_ANGLE) || 60}
+      jackknifeDeg={trainGeo ? trainGeo.jackknifeDeg : null}
+    />
+  );
+
+  /**
+   * กลุ่มเครื่องมือเสริม: จุดจอด · แปลงอ้างอิง · จำลองการทำงาน
+   *
+   * แผงจุดจอดมีทั้งสองหน้า — ปัญหา "เส้นทางเริ่มที่หัวแถว แต่รถอยู่ที่อื่น"
+   * เป็นของรถทุกคัน ไม่ใช่แค่รถพ่วง  และหน้าโหมดพ่วงยิ่งต้องใช้ เพราะระยะเผื่อกว้าง
+   * กว่า ทางเข้า-ออกที่ลากเองมั่ว ๆ จึงมีโอกาสชนมากกว่า
+   */
+  const extraGroup = (
+    <div className="ios-group plan-gap">
+      <StationSection
+        plan={plan}
+        telemetry={telemetry}
+        board={board}
+        turnRadiusM={stationTurnRadius}
+        editing={editLegs}
+        setEditing={setEditLegs}
+        canEdit={!!legRange}
+        onPickOnMap={() => {
+          draw.setToolMode('station');
+          draw.setSelectedShape(null);
+          draw.setIsMapLocked(false);
         }}
-      >
-        <MapPin size={12} color="var(--accent-blue)" />
-        <div
-          ref={cursorRef}
-          style={{ fontSize: '0.65rem', fontFamily: 'monospace', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}
+      />
+
+      {serverMissions.length > 0 && (
+        <CollapsibleSection
+          id="guides"
+          title="แปลงอ้างอิง"
+          summary={`แสดงแปลงอื่นบนแผนที่ · ${checkedGuides.length} จาก ${serverMissions.length}`}
         >
-          ---, ---
-        </div>
-        <div
-          style={{
-            display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '4px',
-            borderLeft: '1px solid rgba(255,255,255,0.2)', paddingLeft: '8px',
-          }}
-        >
+          <div className="guide-list">
+            {serverMissions.map((name) => (
+              <label key={`guide-plot-${name}`} className="guide-row">
+                <input
+                  type="checkbox"
+                  className="ios-check"
+                  checked={checkedGuides.includes(name)}
+                  onChange={() => toggleGuide(name)}
+                />
+                <span>{name}</span>
+              </label>
+            ))}
+          </div>
+        </CollapsibleSection>
+      )}
+
+      {plan.rawWaypoints.length > 0 && (
+        <SimulationSection sim={sim} waypointCount={plan.rawWaypoints.length} />
+      )}
+    </div>
+  );
+
+  return (
+    <div className={`donaus-content planner-page${trainGeo ? ' is-trailer' : ''}${showPanel ? '' : ' is-panel-hidden'}`}>
+      {/* มุมซ้ายบน: ค้นพิกัด (วาร์ปไปยังพิกัด) + แถบเครื่องมือแผนที่ */}
+      <div className="planner-topleft">
+        <div className="coord-search glass" role="search" aria-label="ไปยังพิกัด">
+          <Search size={18} className="coord-search-icon" aria-hidden="true" />
+          <label className="coord-search-label" htmlFor="warp-lat">Lat</label>
           <input
-            type="number" placeholder="Lat" value={warpLat} onChange={(e) => setWarpLat(e.target.value)}
-            style={{ width: '65px', padding: '2px 4px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(0,0,0,0.3)', color: 'white', fontSize: '0.65rem' }}
+            id="warp-lat"
+            type="number" placeholder="18.79" value={warpLat} onChange={(e) => setWarpLat(e.target.value)}
+            aria-label="ละติจูด"
           />
+          <label className="coord-search-label" htmlFor="warp-lng">Lng</label>
           <input
-            type="number" placeholder="Lng" value={warpLng} onChange={(e) => setWarpLng(e.target.value)}
-            style={{ width: '65px', padding: '2px 4px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(0,0,0,0.3)', color: 'white', fontSize: '0.65rem' }}
+            id="warp-lng"
+            type="number" placeholder="98.98" value={warpLng} onChange={(e) => setWarpLng(e.target.value)}
+            aria-label="ลองจิจูด"
           />
           <button
-            style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--accent-blue)', display: 'flex', padding: '2px' }}
+            type="button"
+            className="coord-search-go"
             onClick={() => {
               const lat = parseFloat(warpLat);
               const lng = parseFloat(warpLng);
               if (!isNaN(lat) && !isNaN(lng)) setWarpTarget({ lat, lng });
             }}
             title="Warp"
+            aria-label="ไปที่พิกัด"
           >
-            <Navigation size={14} />
+            <ArrowRight size={18} className="sw-2" />
           </button>
         </div>
-      </div>
 
-      {/* แผนที่ */}
-      {/* แถบเครื่องมือแผนที่ — ลอยมุมบนซ้าย ใต้แถบพิกัด */}
+      {/* แถบเครื่องมือแผนที่ — ใต้ช่องค้นพิกัด */}
       <MapToolbar
         toolMode={draw.toolMode}
         setToolMode={draw.setToolMode}
@@ -738,8 +815,15 @@ export function PlannerPage({
           />
         ) : null}
       />
+      </div>
 
-      <div style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
+      {/* พิกัดใต้เมาส์ — ตัวจับเมาส์เขียนลง DOM ตรง ๆ ไม่ผ่าน state (ดู MapMouseTracker) */}
+      <div className="cursor-chip glass" aria-hidden="true">
+        <MapPin size={12} />
+        <span ref={cursorRef} className="mono">---, ---</span>
+      </div>
+
+      <div className="planner-map">
         {/*
           ซูมละเอียด
           --------
@@ -821,7 +905,7 @@ export function PlannerPage({
                 key={`line-part-${part.index}`}
                 ref={picked ? draw.selectedShapeRef : null}
                 positions={applyOffset(partPolyline(plan.savedLine, part), currentOffset)}
-                color={picked ? '#fff' : 'var(--accent-yellow)'}
+                color={picked ? '#fff' : 'var(--map-yellow)'}
                 weight={picked ? 6 : 4}
                 eventHandlers={{ click: selectShape({ type: 'line', index: part.index }) }}
               />
@@ -842,7 +926,7 @@ export function PlannerPage({
                   draw.draftPoints[0] || draw.previewPoint],
                 currentOffset
               )}
-              color="var(--accent-yellow)"
+              color="var(--map-yellow)"
               weight={2}
               dashArray="6 6"
               opacity={0.8}
@@ -853,7 +937,7 @@ export function PlannerPage({
             <Polygon
               ref={draw.selectedShape?.type === 'polygon' ? draw.selectedShapeRef : null}
               positions={applyOffset(plan.savedPolygon, currentOffset)}
-              color="var(--accent-green)"
+              color="var(--map-green)"
               fillOpacity={draw.selectedShape?.type === 'polygon' ? 0.3 : 0.1}
               weight={3}
               eventHandlers={{ click: selectShape({ type: 'polygon', index: -1 }) }}
@@ -874,7 +958,7 @@ export function PlannerPage({
 
           {/* ภารกิจที่ดึงมาจากรถ */}
           {downloadedWaypoints.length > 0 && (
-            <Polyline positions={applyOffset(downloadedWaypoints, currentOffset)} color="var(--accent-red)" weight={3} dashArray="5, 10" />
+            <Polyline positions={applyOffset(downloadedWaypoints, currentOffset)} color="var(--map-red)" weight={3} dashArray="5, 10" />
           )}
 
           {draw.toolMode === 'edit' && (
@@ -1027,170 +1111,204 @@ export function PlannerPage({
       {/* ปุ่มเปิดแผงเมื่อปิดอยู่ */}
       {!showPanel && (
         <button
-          className="donaus-btn primary"
+          type="button"
+          className="map-fab glass planner-show"
           onClick={() => setShowPanel(true)}
-          style={{
-            position: 'absolute', top: '20px', right: '20px', zIndex: 9999, borderRadius: '8px',
-            width: '48px', height: '48px', padding: 0, display: 'flex', alignItems: 'center',
-            justifyContent: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.5)', background: 'var(--panel-bg)',
-          }}
+          aria-label="แสดงแผงวางแผน"
+          title="แสดงแผง"
         >
-          <Menu size={24} color="var(--text-primary)" />
+          <PanelRightOpen size={22} />
         </button>
       )}
 
-      {/* แผงเครื่องมือ */}
+      {/* แผงวางแผน — แท็บ เส้นทาง / เครื่องมือ (หรือ ลดจุดหมุน · พ่วงท้าย) / ส่งไปรถ */}
       {showPanel && (
-        <aside className="planner-overlay-panel glass-card">
-          <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>วางแผนภารกิจ</span>
+        <aside className="planner-panel glass" aria-label="แผงวางแผน">
+          <div className="planner-grabber" aria-hidden="true"><span /></div>
+          <div className="planner-head">
+            <div className="planner-titles">
+              <h1 className="planner-title">{trainGeo ? 'วางแผนแบบมีพ่วง' : 'วางแผนภารกิจ'}</h1>
+              <p className="planner-sub">{planSubtitle}</p>
+            </div>
             <button
-              onClick={() => setShowPanel(false)}
-              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex' }}
+              type="button"
+              className="pill planner-fields"
+              onClick={() => {
+                fetchServerMissions();
+                setShowMissionManager(true);
+              }}
+              title="จัดการแปลง (Missions)"
             >
-              <X size={20} />
+              <Folder size={16} /> แปลง
+            </button>
+            <button
+              type="button"
+              className="icon-btn is-close planner-hide"
+              onClick={() => setShowPanel(false)}
+              aria-label="ซ่อนแผง"
+              title="ซ่อนแผง"
+            >
+              <X size={14} className="sw-26" />
             </button>
           </div>
 
-          <div className="panel-body">
-              <>
+          <div className="seg planner-tabs" role="tablist" aria-label="ขั้นตอน">
+            {panelTabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`plan-tab-${t.id}`}
+                aria-selected={panelTab === t.id}
+                aria-controls={`plan-pane-${t.id}`}
+                className={panelTab === t.id ? 'is-on' : ''}
+                onClick={() => setPanelTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
 
-                <PathSettingsSection
-                  showSweepOptions={draw.toolMode === 'polygon' || draw.toolMode === 'obstacle' || plan.savedPolygon.length > 0}
-                  sweepDirection={plan.sweepDirection}
-                  setSweepDirection={plan.setSweepDirection}
-                  sweepStartH={plan.sweepStartH}
-                  setSweepStartH={plan.setSweepStartH}
-                  sweepStartV={plan.sweepStartV}
-                  setSweepStartV={plan.setSweepStartV}
-                  sweepSpacing={plan.sweepSpacing}
-                  setSweepSpacing={plan.setSweepSpacing}
-                  obstacleClearance={plan.obstacleClearance}
-                  setObstacleClearance={plan.setObstacleClearance}
-                  trainHalfWidthM={trainHalfWidthM}
-                  smoothPivots={plan.smoothPivots}
-                  setSmoothPivots={plan.setSmoothPivots}
-                  cornerRadius={plan.cornerRadius}
-                  cornerMinRadius={plan.cornerMinRadius}
-                  setCornerMinRadius={plan.setCornerMinRadius}
-                  setCornerRadius={plan.setCornerRadius}
-                  cornerTurns={plan.cornerTurns}
-                  showCornerFields={showCornerFields}
-                  pivotStops={plan.uploadPlan.pivotStops}
-                  sweepAngle={plan.sweepAngle}
-                  setSweepAngle={plan.setSweepAngle}
-                  onGenerate={plan.generate}
-                  onClear={() => {
-                    plan.clearAll();
-                    draw.setSelectedShape(null);
-                  }}
-                  onOpenMissionManager={() => {
-                    fetchServerMissions();
-                    setShowMissionManager(true);
-                  }}
-                />
-              </>
-
-            {!draw.isDrawing && (
-              <>
-                {plan.rawWaypoints.length > 0 && (
-                  <MissionInfoSection
-                    waypointCount={plan.rawWaypoints.length}
-                    missionStats={plan.missionStats}
-                    hasPolygon={plan.savedPolygon.length >= 3}
-                    hasDownloaded={downloadedWaypoints.length > 0}
-                    onClearDownloaded={() => setDownloadedWaypoints([])}
-                    points={plan.uploadPlan.points}
-                    board={board}
-                    warnings={plan.generateWarnings}
-                  />
-                )}
-
-                {/*
-                  แผงนี้มีเฉพาะหน้าโหมดพ่วง
-                  ------------------------
-                  หน้าวางแผนปกติ ปุ่มคำนวณเส้นทางจัดการจุดหยุดหมุนให้ครบในปุ่มเดียว
-                  แล้ว ทั้งหัวแถวและตรงสิ่งกีดขวาง จึงไม่ต้องมาเลือกรูปแบบเพิ่ม
-
-                  ส่วนขบวนพ่วงเลี้ยวด้วยรัศมี 3.13 ม. ซึ่งกว้างกว่าหัวแถวที่มีให้
-                  การปัดมุมจึงไม่พอ ต้องวางเส้นทางใหม่โดยกันที่ไว้ตีวงตั้งแต่แรก
-                  แผงนี้จึงมีไว้ให้เลือกรูปแบบที่เหมาะกับขบวน
-                */}
-                {trainGeo && (
-                  <CollapsibleSection
-                    id="routes"
-                    title="ลดจุดหยุดหมุน"
-                    icon={<Route size={15} />}
-                    accent="var(--accent-green)"
-                    summary={routes.applied
-                      ? `ใช้แบบ ${(routes.patterns.find((x) => x.id === routes.applied) || {}).short}`
-                      : `${routes.patterns.length} รูปแบบ`}
-                  >
-                    <RoutePatternSection routes={routes} />
-                  </CollapsibleSection>
-                )}
-
-                {/*
-                  แก้ไขเส้นทางเอง — มีทั้งสองหน้า
-                  ---------------------------
-                  ปุ่มคำนวณกับแผงลดจุดหยุดหมุนจัดการได้เกือบหมด แต่หน้างานมีเงื่อนไข
-                  ที่ระบบไม่รู้ (ดินอ่อนตรงนั้น · มีคนยืน · ต้นไม้ที่ยังไม่ได้วาด)
-                  จึงต้องขยับเองได้ โดยยังเห็นว่ามุมไหนเกินเกณฑ์อยู่
-                */}
-                {plan.rawWaypoints.length >= 3 && (
-                  <CollapsibleSection
-                    id="pathedit"
-                    title="แก้ไขเส้นทางเอง"
-                    icon={<Pencil size={15} />}
-                    accent="var(--accent-yellow)"
-                    summary={pathEdit.enabled
-                      ? `${pathEdit.problems.length} จุดที่เกินเกณฑ์`
-                      : 'ปิดอยู่'}
-                  >
-                    <PathEditSection
-                      edit={pathEdit}
-                      pivotAngleDeg={Number(board?.params?.WP_PIVOT_ANGLE) || 60}
-                      jackknifeDeg={trainGeo ? trainGeo.jackknifeDeg : null}
-                    />
-                  </CollapsibleSection>
-                )}
-
-                {/*
-                  แผงนี้มีเฉพาะหน้าวางแผนภารกิจปกติ
-                  ------------------------------
-                  ขบวนพ่วงเลี้ยวด้วยรัศมี 3.13 ม. ซึ่งใหญ่กว่าเส้นตัวอักษรมาก
-                  เขียนตัวหนังสือด้วยขบวนพ่วงจึงได้ของที่อ่านไม่ออก
-                */}
-                {!trainGeo && plan.savedPolygon.length >= 3 && (
-                  <TextRouteSection plan={plan} board={board} />
-                )}
-
-                {/*
-                  แผงจุดจอดมีทั้งสองหน้า
-                  --------------------
-                  ปัญหา "เส้นทางเริ่มที่หัวแถว แต่รถอยู่ที่อื่น" เป็นของรถทุกคัน
-                  ไม่ใช่แค่รถพ่วง  และหน้าโหมดพ่วงยิ่งต้องใช้ เพราะระยะเผื่อกว้าง
-                  กว่า ทางเข้า-ออกที่ลากเองมั่ว ๆ จึงมีโอกาสชนมากกว่า
-                */}
-                <StationSection
-                  plan={plan}
-                  telemetry={telemetry}
+          {/* ทุกแท็บวาดค้างไว้ ซ่อนเฉพาะที่ไม่ได้เลือก ค่าที่กรอกค้างไว้จึงไม่หาย */}
+          <div className="planner-body">
+            {/* ---- แท็บ เส้นทาง ---- */}
+            <div id="plan-pane-route" role="tabpanel" aria-labelledby="plan-tab-route" hidden={panelTab !== 'route'}>
+              {!draw.isDrawing && plan.rawWaypoints.length > 0 && (
+                <MissionInfoSection
+                  waypointCount={plan.rawWaypoints.length}
+                  missionStats={plan.missionStats}
+                  hasPolygon={plan.savedPolygon.length >= 3}
+                  hasDownloaded={downloadedWaypoints.length > 0}
+                  onClearDownloaded={() => setDownloadedWaypoints([])}
+                  points={plan.uploadPlan.points}
                   board={board}
-                  turnRadiusM={stationTurnRadius}
-                  editing={editLegs}
-                  setEditing={setEditLegs}
-                  canEdit={!!legRange}
-                  onPickOnMap={() => {
-                    draw.setToolMode('station');
-                    draw.setSelectedShape(null);
-                    draw.setIsMapLocked(false);
-                  }}
+                  warnings={plan.generateWarnings}
                 />
+              )}
 
-                {extraPanels}
+              <PathSettingsSection
+                showSweepOptions={draw.toolMode === 'polygon' || draw.toolMode === 'obstacle' || plan.savedPolygon.length > 0}
+                sweepDirection={plan.sweepDirection}
+                setSweepDirection={plan.setSweepDirection}
+                sweepStartH={plan.sweepStartH}
+                setSweepStartH={plan.setSweepStartH}
+                sweepStartV={plan.sweepStartV}
+                setSweepStartV={plan.setSweepStartV}
+                sweepSpacing={plan.sweepSpacing}
+                setSweepSpacing={plan.setSweepSpacing}
+                obstacleClearance={plan.obstacleClearance}
+                setObstacleClearance={plan.setObstacleClearance}
+                trainHalfWidthM={trainHalfWidthM}
+                smoothPivots={plan.smoothPivots}
+                setSmoothPivots={plan.setSmoothPivots}
+                cornerRadius={plan.cornerRadius}
+                cornerMinRadius={plan.cornerMinRadius}
+                setCornerMinRadius={plan.setCornerMinRadius}
+                setCornerRadius={plan.setCornerRadius}
+                cornerTurns={plan.cornerTurns}
+                showCornerFields={showCornerFields}
+                pivotStops={plan.uploadPlan.pivotStops}
+                sweepAngle={plan.sweepAngle}
+                setSweepAngle={plan.setSweepAngle}
+                onGenerate={plan.generate}
+                onClear={() => {
+                  plan.clearAll();
+                  draw.setSelectedShape(null);
+                }}
+                onOpenMissionManager={() => {
+                  fetchServerMissions();
+                  setShowMissionManager(true);
+                }}
+                actionsTarget={footRoute}
+              />
 
-                {/* แผงนี้ต้องแสดงเสมอ ไม่งั้นปุ่ม "ดึงภารกิจจากรถ" จะกดไม่ได้
-                    ตอนที่ยังไม่มีเส้นทางในเครื่อง ซึ่งเป็นตอนที่ต้องใช้ปุ่มนี้มากที่สุด */}
+              {/* โหมดพ่วง: เครื่องมือเสริมอยู่ในแท็บเส้นทาง (หน้าปกติอยู่ในแท็บเครื่องมือ) */}
+              {!draw.isDrawing && trainGeo && (
+                <>
+                  <span className="ios-caption">เครื่องมือเพิ่มเติม</span>
+                  {extraToolPanels && <div className="ios-group">{extraToolPanels}</div>}
+                  {extraGroup}
+                </>
+              )}
+            </div>
+
+            {/* ---- แท็บ เครื่องมือ (หน้าวางแผนปกติ) ---- */}
+            {!trainGeo && (
+              <div id="plan-pane-tools" role="tabpanel" aria-labelledby="plan-tab-tools" hidden={panelTab !== 'tools'}>
+                {!draw.isDrawing && (
+                  <>
+                    {/*
+                      แก้ไขเส้นทางเอง — มีทั้งสองหน้า
+                      ---------------------------
+                      ปุ่มคำนวณกับแผงลดจุดหยุดหมุนจัดการได้เกือบหมด แต่หน้างานมีเงื่อนไข
+                      ที่ระบบไม่รู้ (ดินอ่อนตรงนั้น · มีคนยืน · ต้นไม้ที่ยังไม่ได้วาด)
+                      จึงต้องขยับเองได้ โดยยังเห็นว่ามุมไหนเกินเกณฑ์อยู่
+                    */}
+                    {plan.rawWaypoints.length >= 3 ? (
+                      <div className="ios-group">{pathEditPanel}</div>
+                    ) : (
+                      <div className="ios-group">
+                        <div className="ios-row is-xtall">
+                          <div className="ios-row-main">
+                            <span className="ios-row-title">แก้ไขเส้นทางเอง</span>
+                            <span className="ios-row-sub" style={{ display: 'block' }}>
+                              ต้องคำนวณเส้นทางก่อน แล้วเครื่องมือนี้จะใช้ได้
+                            </span>
+                          </div>
+                          <input type="checkbox" role="switch" className="ios-switch" checked={false} disabled readOnly aria-label="แก้ไขเส้นทางเอง" />
+                        </div>
+                      </div>
+                    )}
+
+                    {/*
+                      แผงนี้มีเฉพาะหน้าวางแผนภารกิจปกติ
+                      ------------------------------
+                      ขบวนพ่วงเลี้ยวด้วยรัศมี 3.13 ม. ซึ่งใหญ่กว่าเส้นตัวอักษรมาก
+                      เขียนตัวหนังสือด้วยขบวนพ่วงจึงได้ของที่อ่านไม่ออก
+                    */}
+                    {plan.savedPolygon.length >= 3 && (
+                      <div className="ios-group plan-gap">
+                        <TextRouteSection plan={plan} board={board} />
+                      </div>
+                    )}
+
+                    {extraGroup}
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* ---- แท็บ ลดจุดหมุน (โหมดพ่วง) ---- */}
+            {/*
+              ขบวนพ่วงเลี้ยวด้วยรัศมี 3.13 ม. ซึ่งกว้างกว่าหัวแถวที่มีให้
+              การปัดมุมจึงไม่พอ ต้องวางเส้นทางใหม่โดยกันที่ไว้ตีวงตั้งแต่แรก
+              แท็บนี้จึงมีไว้ให้เลือกรูปแบบที่เหมาะกับขบวน
+            */}
+            {trainGeo && (
+              <div id="plan-pane-turns" role="tabpanel" aria-labelledby="plan-tab-turns" hidden={panelTab !== 'turns'}>
+                {!draw.isDrawing && (
+                  <>
+                    <RoutePatternSection routes={routes} actionsTarget={footTurns} />
+                    {plan.rawWaypoints.length >= 3 && (
+                      <div className="ios-group plan-gap">{pathEditPanel}</div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* ---- แท็บ พ่วงท้าย (โหมดพ่วง) ---- */}
+            {trainGeo && (
+              <div id="plan-pane-tow" role="tabpanel" aria-labelledby="plan-tab-tow" hidden={panelTab !== 'tow'}>
+                {!draw.isDrawing && extraPanels}
+              </div>
+            )}
+
+            {/* ---- แท็บ ส่งไปรถ ---- */}
+            {/* แผงนี้ต้องแสดงเสมอ ไม่งั้นปุ่ม "ดึงภารกิจจากรถ" จะกดไม่ได้
+                ตอนที่ยังไม่มีเส้นทางในเครื่อง ซึ่งเป็นตอนที่ต้องใช้ปุ่มนี้มากที่สุด */}
+            <div id="plan-pane-send" role="tabpanel" aria-labelledby="plan-tab-send" hidden={panelTab !== 'send'}>
+              {!draw.isDrawing && (
                 <MissionPlannerSection
                   plan={plan}
                   rawCount={plan.rawWaypoints.length}
@@ -1205,46 +1323,23 @@ export function PlannerPage({
                   isDownloading={isDownloading}
                   pixhawkConnected={pixhawkConnected}
                   downloadedCount={downloadedWaypoints.length}
+                  onOpenConnection={onOpenConnection}
+                  actionsTarget={footSend}
                 />
+              )}
+            </div>
 
-                {serverMissions.length > 0 && (
-                  <CollapsibleSection
-                    id="guides"
-                    title="แปลงอ้างอิง"
-                    icon={<MapIcon size={15} />}
-                    accent="var(--text-secondary)"
-                    summary={checkedGuides.length > 0 ? `เปิดอยู่ ${checkedGuides.length}` : `${serverMissions.length} แปลง`}
-                  >
-                    <div
-                      className="hide-scrollbar"
-                      style={{
-                        display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '160px',
-                        overflowY: 'auto', background: 'rgba(255,255,255,0.03)', padding: '8px', borderRadius: '8px',
-                      }}
-                    >
-                      {serverMissions.map((name) => (
-                        <label
-                          key={`guide-plot-${name}`}
-                          style={{
-                            display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer',
-                            color: checkedGuides.includes(name) ? 'var(--accent-green)' : 'var(--text-secondary)',
-                            fontSize: '0.82rem',
-                          }}
-                        >
-                          <input type="checkbox" checked={checkedGuides.includes(name)} onChange={() => toggleGuide(name)} />
-                          {name}
-                        </label>
-                      ))}
-                    </div>
-                  </CollapsibleSection>
-                )}
-
-                {plan.rawWaypoints.length > 0 && (
-                  <SimulationSection sim={sim} waypointCount={plan.rawWaypoints.length} />
-                )}
-              </>
+            {draw.isDrawing && panelTab !== 'route' && (
+              <p className="ios-note">
+                กำลังวาดบนแผนที่ — กดยืนยันหรือยกเลิกที่กล่องข้างแถบเครื่องมือก่อน
+              </p>
             )}
           </div>
+
+          {/* ท้ายแผง — ปุ่มหลักของแต่ละแท็บติดอยู่ล่างแผงตลอด */}
+          <div className="planner-footer" ref={setFootRoute} hidden={panelTab !== 'route'} />
+          {trainGeo && <div className="planner-footer" ref={setFootTurns} hidden={panelTab !== 'turns'} />}
+          <div className="planner-footer" ref={setFootSend} hidden={panelTab !== 'send' || draw.isDrawing} />
         </aside>
       )}
 

@@ -10,7 +10,7 @@
 // ผลลัพธ์ต่อหัวและต่อท้าย rawWaypoints โดยไม่แตะเส้นทางหลักเลยแม้แต่จุดเดียว
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { Hand, Home, MapPin, Navigation, Plus, Undo2 } from 'lucide-react';
+import { Hand, MapPin, Navigation, Plus, Undo2 } from 'lucide-react';
 
 import InfoTip from '../common/InfoTip';
 import CollapsibleSection from '../common/CollapsibleSection';
@@ -18,8 +18,8 @@ import {
   attachStationLegs, buildStationLegs, detachStationLegs, legsAttached,
 } from '../../lib/stationRoute';
 
-const Row = ({ children, gap = 6 }) => (
-  <div style={{ display: 'flex', gap, marginBottom: 8 }}>{children}</div>
+const Row = ({ children }) => (
+  <div className="fold-btn-row">{children}</div>
 );
 
 export function StationSection({
@@ -119,78 +119,63 @@ export function StationSection({
   }, [plan, legs]);
 
   const s = legs && legs.ok ? legs.stats : null;
-  const summary = plan.station ? 'ตั้งเอง' : rover ? 'ตามตำแหน่งรถ' : 'ยังไม่มี';
+  const summary = plan.station ? 'ตั้งจุดจอดแล้ว' : rover ? 'ใช้ตำแหน่งรถ' : 'ยังไม่ได้ตั้งจุดจอด';
 
   return (
     <CollapsibleSection
       id="station"
       title="จุดจอด (ไป-กลับ)"
-      icon={<Home size={15} />}
-      accent="var(--accent-blue)"
       summary={attached ? `ต่อแล้ว · ${summary}` : summary}
+      summaryTone={!station ? 'orange' : null}
     >
       {/*
         เหลือไว้บนหน้าแค่บรรทัดเดียวว่าต่อเส้นทางจากไหนถึงไหน
         ส่วนรายละเอียดว่าอ้อมสิ่งกีดขวางด้วยระยะเท่าไร ย้ายไปอยู่หลังปุ่ม !
       */}
-      <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', marginBottom: 10, lineHeight: 1.6 }}>
+      <p className="fold-note">
         ต่อเส้นทางจากที่จอดเข้าหาจุดแรกของภารกิจ และจากจุดสุดท้ายกลับที่จอด
         <InfoTip label="จุดจอด (ไป-กลับ)">
           โดยเดินอ้อมสิ่งกีดขวางด้วยระยะเผื่อเดียวกับเส้นทางหลัก
         </InfoTip>
-      </div>
+      </p>
 
       {/* ---- ตำแหน่งจุดจอด ---- */}
-      <span className="form-label" style={{ fontSize: '0.68rem' }}>ตำแหน่งจุดจอด</span>
-      <div
-        style={{
-          border: `1px solid ${plan.station ? 'var(--accent-blue)' : 'rgba(255,255,255,0.1)'}`,
-          background: 'rgba(0,0,0,0.25)', borderRadius: 8, padding: '8px 10px',
-          fontSize: '0.7rem', lineHeight: 1.6, marginBottom: 8,
-        }}
-      >
+      <span className="ios-label">ตำแหน่งจุดจอด</span>
+      <div className={`fold-box${plan.station ? ' is-tint' : ''}`}>
         {station ? (
           <>
-            <div style={{ fontFamily: 'monospace' }}>
+            <div className="mono">
               {station[0].toFixed(7)}, {station[1].toFixed(7)}
             </div>
-            <div style={{ color: 'var(--text-secondary)', fontSize: '0.63rem' }}>
+            <div className="fold-box-sub">
               {fromRover
                 ? 'ยังไม่ได้ตั้งเอง — ใช้ตำแหน่งรถตอนนี้ (ขยับตามรถทุกครั้งที่กดต่อเส้นทาง)'
                 : 'ตั้งไว้เอง — บันทึกไปกับแปลงด้วย'}
             </div>
           </>
         ) : (
-          <div style={{ color: 'var(--accent-yellow)' }}>
+          <div className="t-orange">
             ยังไม่ได้ตั้งจุดจอด และยังอ่านตำแหน่งรถไม่ได้
           </div>
         )}
       </div>
 
       <Row>
-        <button
-          className="donaus-btn"
-          style={{ flex: 1, padding: '8px 6px', fontSize: '0.72rem' }}
-          onClick={onPickOnMap}
-        >
-          <MapPin size={13} /> ตั้งบนแผนที่
+        <button type="button" className="btn" onClick={onPickOnMap}>
+          <MapPin size={16} /> ตั้งบนแผนที่
         </button>
         <button
-          className="donaus-btn"
-          style={{ flex: 1, padding: '8px 6px', fontSize: '0.72rem' }}
+          type="button"
+          className="btn"
           onClick={() => rover && plan.setStation(rover)}
           disabled={!rover}
         >
-          <Navigation size={13} /> ใช้ตำแหน่งรถ
+          <Navigation size={16} /> ใช้ตำแหน่งรถ
         </button>
       </Row>
       {plan.station && (
         <Row>
-          <button
-            className="donaus-btn"
-            style={{ flex: 1, padding: '6px', fontSize: '0.68rem' }}
-            onClick={() => plan.setStation(null)}
-          >
+          <button type="button" className="btn btn-tint" onClick={() => plan.setStation(null)}>
             กลับไปใช้ตำแหน่งรถ
           </button>
         </Row>
@@ -201,7 +186,7 @@ export function StationSection({
         คำอธิบายว่าสองแบบนี้ต่างกันยังไง ย้ายมาอยู่หลังปุ่ม ! ที่หัวข้อ
         เพราะเป็นเรื่องที่อ่านครั้งเดียวก็รู้ ไม่ต้องกางค้างเหนือปุ่มทุกครั้ง
       */}
-      <span className="form-label" style={{ fontSize: '0.68rem' }}>
+      <span className="ios-label" style={{ marginTop: 12 }}>
         แนวเส้นทาง
         <InfoTip label="แนวเส้นทาง">
           แบบเลาะนอกแปลงจะอ้อมขอบแปลงมาก่อน แล้วค่อยเลี้ยวเข้าที่จุดใกล้ที่สุด
@@ -209,48 +194,38 @@ export function StationSection({
           <br /><br />(ถ้าอ้อมแล้วไกลเกินสามเท่าของทางตรง ระบบจะถอยไปใช้ทางตรงให้เองพร้อมแจ้งเตือน)
         </InfoTip>
       </span>
-      <div className="tool-group" style={{ marginBottom: 6 }}>
-        <button
-          className={`donaus-btn ${avoidField ? 'active' : ''}`}
-          onClick={() => setAvoidField(true)}
-        >
+      <div className="seg" role="group" aria-label="แนวเส้นทางไปจุดจอด">
+        <button type="button" className={avoidField ? 'is-on' : ''} aria-pressed={avoidField} onClick={() => setAvoidField(true)}>
           เลาะนอกแปลง
         </button>
-        <button
-          className={`donaus-btn ${avoidField ? '' : 'active'}`}
-          onClick={() => setAvoidField(false)}
-        >
+        <button type="button" className={avoidField ? '' : 'is-on'} aria-pressed={!avoidField} onClick={() => setAvoidField(false)}>
           ลากตรง
         </button>
       </div>
 
       {/* ---- ต่อ / ถอด ---- */}
       <button
-        className="donaus-btn primary"
-        style={{ width: '100%', padding: '10px 8px', marginTop: 4 }}
+        type="button"
+        className="btn btn-soft btn-block"
+        style={{ marginTop: 12 }}
         onClick={attach}
         disabled={busy || plan.rawWaypoints.length < 2 || !station}
       >
-        {busy ? 'กำลังคำนวณ…' : <><Plus size={14} /> {attached ? 'คำนวณใหม่' : 'ต่อเส้นทางไป-กลับจุดจอด'}</>}
+        {busy ? 'กำลังคำนวณ…' : <><Plus size={16} /> {attached ? 'คำนวณใหม่' : 'ต่อเส้นทางไป-กลับจุดจอด'}</>}
       </button>
       {attached && setEditing && (
         <>
           <button
-            className={`donaus-btn ${editing ? 'primary' : ''}`}
-            style={{ width: '100%', padding: '8px', marginTop: 6, fontSize: '0.74rem' }}
+            type="button"
+            className={`btn btn-block ${editing ? 'btn-primary' : ''}`}
+            style={{ marginTop: 8 }}
             onClick={() => setEditing(!editing)}
             disabled={!canEdit}
           >
-            <Hand size={13} /> {editing ? 'เลิกลากปรับเอง' : 'ลากปรับเส้นทางเอง'}
+            <Hand size={16} /> {editing ? 'เลิกลากปรับเอง' : 'ลากปรับเส้นทางเอง'}
           </button>
           {editing && (
-            <div
-              style={{
-                fontSize: '0.64rem', color: 'var(--text-secondary)', marginTop: 6,
-                lineHeight: 1.6, padding: '6px 8px', borderRadius: 6,
-                border: '1px solid rgba(56,173,255,0.35)', background: 'rgba(56,173,255,0.08)',
-              }}
-            >
+            <div className="callout is-tint" style={{ marginTop: 8 }}>
               {/*
                 กล่องนี้โผล่เฉพาะตอนเปิดโหมดลาก จึงเหลือไว้แต่บรรทัดที่ต้องใช้ขณะลากจริง
                 ส่วนที่บอกขอบเขตของโหมด (หมุดหัว-ท้ายคือจุดจอด · ไม่แตะเส้นทางงาน)
@@ -268,29 +243,24 @@ export function StationSection({
       )}
       {attached && (
         <button
-          className="donaus-btn"
-          style={{ width: '100%', padding: '8px', marginTop: 6, fontSize: '0.74rem' }}
+          type="button"
+          className="btn btn-block"
+          style={{ marginTop: 8 }}
           onClick={detach}
         >
-          <Undo2 size={13} /> ถอดเส้นทางไป-กลับออก
+          <Undo2 size={16} /> ถอดเส้นทางไป-กลับออก
         </button>
       )}
 
       {plan.rawWaypoints.length < 2 && (
-        <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', marginTop: 6 }}>
+        <p className="ios-hint">
           ต้องมีเส้นทางภารกิจก่อน แล้วปุ่มนี้จะกดได้
-        </div>
+        </p>
       )}
 
       {/* ---- ผลลัพธ์ ---- */}
       {s && (
-        <div
-          style={{
-            marginTop: 12, padding: '8px 10px', borderRadius: 6,
-            background: 'var(--bg-secondary, rgba(255,255,255,0.04))', fontSize: '0.7rem',
-            lineHeight: 1.6,
-          }}
-        >
+        <div className="fold-box" style={{ marginTop: 12 }}>
           <div>
             ขาเข้า <b>{s.approachM.toFixed(0)}</b> ม. · ขากลับ <b>{s.returnM.toFixed(0)}</b> ม.
             {' · '}รวม <b>{(s.approachM + s.returnM).toFixed(0)}</b> ม.
@@ -304,17 +274,17 @@ export function StationSection({
             ตัวเลขสองตัวนี้อัปเดตสด ๆ ทุกครั้งที่ลากจุด
             เป็นตัวบอกว่าที่ลากไปนั้นดีขึ้นหรือแย่ลง ไม่ต้องเดาเอง
           */}
-          <div style={{ color: s.crossings > 0 ? 'var(--accent-red, #e05252)' : 'var(--accent-green)' }}>
+          <div className={s.crossings > 0 ? 't-red' : 't-green'}>
             {s.crossings > 0
               ? `ยังตัดผ่านสิ่งกีดขวาง ${s.crossings} ช่วง`
               : 'ไม่ตัดผ่านสิ่งกีดขวางเลย'}
             {s.pivotStops > 0 && (
-              <span style={{ color: 'var(--accent-yellow)' }}>
+              <span className="t-orange">
                 {` · รถหยุดหมุน ${s.pivotStops} จุด`}
               </span>
             )}
           </div>
-          <div style={{ color: attached ? 'var(--accent-green)' : 'var(--accent-yellow)' }}>
+          <div className={attached ? 't-green' : 't-orange'}>
             {attached
               ? 'ต่อเข้ากับเส้นทางแล้ว — จะถูกส่งขึ้นรถไปด้วย'
               : 'ยังไม่ได้ต่อ (เส้นทางถูกคำนวณใหม่ไปแล้ว) — กดต่ออีกครั้ง'}
@@ -323,20 +293,15 @@ export function StationSection({
       )}
 
       {error && (
-        <div style={{ marginTop: 8, fontSize: '0.68rem', color: 'var(--accent-red, #e05252)' }}>
+        <p className="ios-hint t-red">
           {error}
-        </div>
+        </p>
       )}
 
       {legs && legs.warnings.length > 0 && (
-        <ul
-          style={{
-            margin: '8px 0 0', paddingLeft: 16, fontSize: '0.66rem',
-            color: 'var(--text-secondary)', lineHeight: 1.5,
-          }}
-        >
+        <ul className="fold-list">
           {legs.warnings.map((w, i) => (
-            <li key={i} style={{ marginBottom: 3 }}>{w}</li>
+            <li key={i}>{w}</li>
           ))}
         </ul>
       )}

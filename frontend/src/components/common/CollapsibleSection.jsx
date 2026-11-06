@@ -16,7 +16,7 @@
 //   · กดที่หัวแถบทั้งแถบได้เลย ไม่ต้องเล็งลูกศรเล็ก ๆ
 
 import React, { useCallback, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 const isNarrow = () => typeof window !== 'undefined' && window.innerWidth <= 768;
 
@@ -59,12 +59,13 @@ function useOpen(storageKey, openByDefault) {
  * @param {string} accent      สีเน้นของแผง
  */
 export function CollapsibleSection({
-  id, title, icon, summary, badge, defaultOpen = false, accent, children,
+  // icon กับ accent ยังรับไว้ให้ที่เรียกเดิมใช้ได้ แต่ดีไซน์ใหม่ (แถวแบบ iOS) ไม่แสดง
+  id, title, icon, summary, badge, defaultOpen = false, accent, summaryTone = null, children,
 }) {
   const [open, toggle] = useOpen(`panel.${id}`, defaultOpen);
 
   return (
-    <div className={`fold${open ? ' is-open' : ''}`} style={accent ? { '--fold-accent': accent } : undefined}>
+    <div className={`fold${open ? ' is-open' : ''}`}>
       <button
         type="button"
         className="fold-head"
@@ -72,11 +73,14 @@ export function CollapsibleSection({
         aria-expanded={open}
         title={open ? `พับ${title}` : `กาง${title}`}
       >
-        {icon && <span className="fold-icon">{icon}</span>}
-        <span className="fold-title">{title}</span>
-        {!open && summary != null && <span className="fold-summary">{summary}</span>}
+        <span className="fold-text">
+          <span className="fold-title">{title}</span>
+          {summary != null && summary !== '' && (
+            <span className={`fold-summary${summaryTone ? ` t-${summaryTone}` : ''}`}>{summary}</span>
+          )}
+        </span>
         {badge != null && <span className="fold-badge">{badge}</span>}
-        <ChevronDown size={16} className="fold-chevron" />
+        <ChevronRight size={16} className="fold-chevron" aria-hidden="true" />
       </button>
       {/* ถอดออกจาก DOM ตอนพับ เพราะบางแผงคำนวณหนักและมีหมุดบนแผนที่เป็นร้อย */}
       {open && <div className="fold-body">{children}</div>}

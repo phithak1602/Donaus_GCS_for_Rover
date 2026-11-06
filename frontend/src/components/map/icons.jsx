@@ -136,7 +136,7 @@ export const stationIcon = () =>
 export const warpIcon = () =>
   L.divIcon({
     className: 'custom-wp-icon',
-    html: `<div style="background:var(--accent-red);width:24px;height:24px;border-radius:50%;border:2px solid white;box-shadow:0 0 10px rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;cursor:pointer;"><span style="color:white;font-size:14px;">🎯</span></div>`,
+    html: `<div style="background:var(--map-red);width:24px;height:24px;border-radius:50%;border:2px solid white;box-shadow:0 0 10px rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;cursor:pointer;"><span style="color:white;font-size:14px;">🎯</span></div>`,
   });
 
 export const startLabel =

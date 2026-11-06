@@ -53,7 +53,7 @@ function ShapeEditorInner({ selectedShape, savedPolygon, savedLine, obstacles, h
             drag: (e) => handlersRef.current.onVertexDrag(idx, unwrap(e)),
             dragend: (e) => handlersRef.current.onVertexDragEnd(idx, unwrap(e)),
           }}
-          icon={dotIcon('white', 12, 'var(--accent-yellow)')}
+          icon={dotIcon('white', 12, 'var(--map-yellow)')}
         />
       ))}
       <Marker
@@ -61,7 +61,7 @@ function ShapeEditorInner({ selectedShape, savedPolygon, savedLine, obstacles, h
         draggable
         zIndexOffset={2100}
         eventHandlers={{ dragend: (e) => handlersRef.current.onShapeMove(unwrap(e)) }}
-        icon={squareIcon('var(--accent-yellow)')}
+        icon={squareIcon('var(--map-yellow)')}
       />
     </>
   );

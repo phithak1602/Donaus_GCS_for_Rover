@@ -64,7 +64,7 @@ function ShapePicker({ label, color, value, onChange }) {
             className={`maptool-chip${value === id ? ' is-on' : ''}`}
             onClick={() => onChange(id)}
           >
-            <Icon size={12} /> {t}
+            <Icon size={16} /> {t}
           </button>
         ))}
       </div>
@@ -111,17 +111,20 @@ export function MapToolbar({
 
   return (
     <div className="maptool">
-      <div className="maptool-bar">
+      <div className="maptool-bar glass" role="toolbar" aria-label="เครื่องมือแผนที่">
         <button
           type="button"
           className="maptool-toggle"
           onClick={() => setOpen((v) => !v)}
           title={open ? 'พับเครื่องมือ' : 'กางเครื่องมือ'}
+          aria-label={open ? 'พับเครื่องมือ' : 'กางเครื่องมือ'}
           aria-expanded={open}
         >
-          {open ? <MapIcon size={14} /> : <ActiveIcon size={14} />}
-          <ChevronDown size={12} className={`maptool-chevron${open ? ' is-open' : ''}`} />
+          {open ? <MapIcon size={20} /> : <ActiveIcon size={20} />}
+          <ChevronDown size={12} className={`sw-2 maptool-chevron${open ? ' is-open' : ''}`} />
         </button>
+
+        {open && <span className="maptool-divider" aria-hidden="true" />}
 
         {open && TOOLS.map(({ id, label, icon: Icon, lock }) => (
           <button
@@ -130,12 +133,17 @@ export function MapToolbar({
             className={`maptool-btn${toolMode === id ? ' is-on' : ''}`}
             onClick={() => pick(id, lock)}
             title={label}
+            aria-label={label}
+            aria-pressed={toolMode === id}
           >
-            <Icon size={14} />
+            <Icon size={20} />
             <span className="maptool-label">{label}</span>
           </button>
         ))}
       </div>
+
+      {/* มือถือซ่อนชื่อเครื่องมือ — บอกชื่อเครื่องมือที่ใช้อยู่ใต้แถบแทน */}
+      {open && <div className="maptool-hint glass" aria-hidden="true">{active.label}</div>}
 
       <div className="maptool-row">
         {open && toolMode === 'polygon' && (
@@ -168,12 +176,12 @@ export function MapToolbar({
                   className="maptool-chip"
                   onClick={() => { onUseRoverAsStation(); setToolMode('pan'); }}
                 >
-                  <Navigation size={12} /> ใช้ตำแหน่งรถ
+                  <Navigation size={16} /> ใช้ตำแหน่งรถ
                 </button>
               )}
               {station && onClearStation && (
                 <button type="button" className="maptool-chip is-danger" onClick={onClearStation}>
-                  <X size={12} /> ล้างจุดจอด
+                  <X size={16} /> ล้างจุดจอด
                 </button>
               )}
             </div>
@@ -196,14 +204,14 @@ export function MapToolbar({
                 className={`maptool-chip ${lineMode === 'continue' ? 'is-on' : ''}`}
                 onClick={() => setLineMode('continue')}
               >
-                <Route size={12} /> ต่อจากเส้นเดิม
+                <Route size={16} /> ต่อจากเส้นเดิม
               </button>
               <button
                 type="button"
                 className={`maptool-chip ${lineMode === 'new' ? 'is-on' : ''}`}
                 onClick={() => setLineMode('new')}
               >
-                <PenTool size={12} /> เริ่มเส้นใหม่
+                <PenTool size={16} /> เริ่มเส้นใหม่
               </button>
             </div>
             <div className="maptool-pop-hint">
@@ -221,14 +229,14 @@ export function MapToolbar({
             </div>
             <div className="maptool-pop-row">
               <button type="button" className="maptool-chip is-on" onClick={() => setToolMode('pan')}>
-                <CheckCircle size={12} /> ยืนยัน
+                <CheckCircle size={16} /> ยืนยัน
               </button>
               <button
                 type="button"
                 className="maptool-chip"
                 onClick={() => { onResetOffset(); setToolMode('pan'); }}
               >
-                <X size={12} /> รีเซ็ต
+                <X size={16} /> รีเซ็ต
               </button>
             </div>
           </div>
@@ -249,13 +257,13 @@ export function MapToolbar({
                 </div>
                 <div className="maptool-pop-row">
                   <button type="button" className="maptool-chip is-danger" onClick={onDeleteShape}>
-                    <Trash2 size={12} />
+                    <Trash2 size={16} />
                     {selectedShape.type === 'line' && lineParts > 1 ? ' ลบท่อนนี้' : ' ลบรูปนี้'}
                   </button>
                   {/* ลบทั้งเส้นรวดเดียว — มีเฉพาะตอนเส้นมีหลายท่อน ไม่งั้นซ้ำกับปุ่มบน */}
                   {selectedShape.type === 'line' && lineParts > 1 && onDeleteWholeLine && (
                     <button type="button" className="maptool-chip is-danger" onClick={onDeleteWholeLine}>
-                      <Trash2 size={12} /> ลบทั้งเส้น
+                      <Trash2 size={16} /> ลบทั้งเส้น
                     </button>
                   )}
                 </div>
