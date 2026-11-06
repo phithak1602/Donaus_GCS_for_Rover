@@ -1158,7 +1158,7 @@ textarea.ios-input.is-compact { height: auto; }
 .radio-card-sub { margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--label2); }
 
 /* แปลงอ้างอิง */
-.guide-list { display: flex; flex-direction: column; }
+.guide-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
 .guide-row { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; cursor: pointer; }
 
 /* แก้ไขเส้นทางเอง */
@@ -1261,6 +1261,91 @@ textarea.ios-input.is-compact { height: auto; }
   .plan-foot-secondary { min-width: 84px; }
   .planner-show { top: auto; bottom: 16px; right: 16px; }
 }
+
+/* ==========================================================================
+   หน้า "แบบมีพ่วง" — แท็บ ลดจุดหมุน / พ่วงท้าย
+   ========================================================================== */
+
+/* ---- ลดจุดหมุน: การ์ดรูปแบบเส้นทาง ---- */
+.rp-intro { margin: 4px 4px 12px; }
+.rp-cards { display: flex; flex-direction: column; gap: 8px; }
+.rp-card { padding: 12px 14px; border-radius: 14px; background: var(--tile); }
+.rp-card.is-applied { padding: 10.5px 12.5px; border: 1.5px solid var(--sel-border); background: var(--sel); }
+.rp-card-head { display: flex; align-items: flex-start; gap: 10px; }
+.rp-card-text { flex: 1 1 auto; min-width: 0; }
+.rp-card-title { font-size: 15px; font-weight: 600; }
+.rp-card-desc { margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--label2); }
+.rp-card-fit { margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--label2); }
+.rp-card-fit .t-green { font-weight: 600; }
+.rp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.rp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.rp-tag.is-green { background: var(--green-soft); color: var(--green); }
+.rp-tag.is-tint { background: var(--tint-soft); color: var(--tint); }
+.rp-tag.is-orange { background: var(--orange-soft); color: var(--orange); }
+.rp-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.rp-stat {
+  flex: 1 1 0;
+  min-width: 64px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--card-raised);
+}
+.rp-card.is-applied .rp-stat { background: var(--card); }
+.rp-stat-label { font-size: 11px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-stat-value { font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rp-stat-value small { margin-left: 2px; font-size: 11px; font-weight: 400; }
+.rp-warn { display: flex; gap: 6px; margin-top: 8px; font-size: 12px; line-height: 1.5; }
+.rp-warn svg { flex: none; margin-top: 2px; }
+
+/* ---- พ่วงท้าย ---- */
+.tow-row { min-height: 44px; }
+.tow-more { min-height: 44px; }
+.tow-more-chevron { color: var(--label2); transition: transform 0.2s ease; }
+.tow-more-chevron.is-open { transform: rotate(90deg); }
+.tow-more-body { padding: 12px 14px 14px; }
+.tow-field { margin-bottom: 10px; }
+
+.tow-check { margin-top: 16px; padding: 14px; }
+.tow-check-head { margin-bottom: 6px; }
+.tow-check-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; font-size: 14px; }
+.tow-check-note { margin: 8px 0 0; font-size: 12px; color: var(--label2); }
+
+.tow-sim .ios-caption-row { margin-top: 18px; }
+.tow-sim-badge { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tow-sim-card { padding: 14px; border-radius: 14px; background: var(--tile); }
+.tow-sim-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tow-sim-stat { padding: 10px; border-radius: 10px; background: var(--card-raised); min-width: 0; }
+.tow-sim-stat-label { font-size: 12px; color: var(--label2); }
+.tow-sim-stat-value { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tow-sim-alert { display: flex; gap: 8px; margin-top: 10px; }
+.tow-sim-alert svg { flex: none; margin-top: 2px; }
+.tow-sim-alert-extra { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--separator); }
+.tow-sim-now { display: flex; align-items: baseline; justify-content: space-between; margin: 14px 0 8px; font-size: 15px; }
+.tow-sim-now-value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tow-sim-scale { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--label2); }
+.tow-sim-pivot { margin-top: 10px; font-weight: 600; }
+.tow-sim-line { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; }
+.tow-sim-line > span:first-child { color: var(--label2); }
+.tow-sim-line > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.tow-sim-seek { margin: 10px 0 4px; }
+.tow-sim-speed { margin-top: 12px; font-size: 13px; }
+.tow-sim-speed label { display: block; margin-bottom: 4px; color: var(--label2); }
+.tow-sim-legend { margin-top: 12px; font-size: 12px; color: var(--label2); }
+
+/* ---- แถวขนานจากเส้นที่วาด ---- */
+.rows-delta { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 3px; font-size: 13px; }
+.rows-report-title { margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.rows-report.is-bad { box-shadow: inset 0 0 0 1.5px var(--red); }
+.rows-warn { display: flex; gap: 6px; margin-top: 6px; font-size: 12px; line-height: 1.45; }
 
 /* ==========================================================================
    ปุ่มลอยบนแผนที่: ไปตำแหน่งรถ (ล่างซ้ายเป็นค่าหลัก — หน้าวางแผน)

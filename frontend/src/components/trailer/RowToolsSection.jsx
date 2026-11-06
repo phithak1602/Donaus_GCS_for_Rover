@@ -12,7 +12,7 @@
 import React from 'react';
 
 import InfoTip from '../common/InfoTip';
-import { AlertTriangle, CornerUpLeft, Rows3, ShieldCheck, Sparkles, Wand2 } from 'lucide-react';
+import { AlertTriangle, CornerUpLeft } from 'lucide-react';
 import CollapsibleSection from '../common/CollapsibleSection';
 
 const f0 = (n) => (Number.isFinite(n) ? n.toFixed(0) : '—');
@@ -20,17 +20,9 @@ const f1 = (n) => (Number.isFinite(n) ? n.toFixed(1) : '—');
 const f2 = (n) => (Number.isFinite(n) ? n.toFixed(2) : '—');
 
 const Hint = ({ children }) => (
-  <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 8 }}>
+  <p className="ios-hint" style={{ marginBottom: 8 }}>
     {children}
-  </div>
-);
-
-const Tool = ({ children }) => (
-  <div style={{
-    background: 'rgba(0,0,0,0.22)', borderRadius: 8, padding: 10, marginBottom: 8,
-  }}>
-    {children}
-  </div>
+  </p>
 );
 
 /** ก่อน -> หลัง ของตัวเลขหนึ่งตัว */
@@ -38,13 +30,13 @@ const Delta = ({ label, before, after, unit, better = 'less' }) => {
   const has = Number.isFinite(before) && Number.isFinite(after);
   const good = !has ? null : (better === 'less' ? after <= before : after >= before);
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: 3 }}>
-      <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+    <div className="rows-delta">
+      <span className="t-label2">{label}</span>
       <span style={{ fontWeight: 600 }}>
         {has && (
-          <span style={{ color: 'var(--text-secondary)' }}>{f0(before)}{unit} → </span>
+          <span className="t-label2">{f0(before)}{unit} → </span>
         )}
-        <span style={{ color: good === null ? 'inherit' : (good ? 'var(--accent-green)' : 'var(--accent-red)') }}>
+        <span className={good === null ? '' : (good ? 't-green' : 't-red')}>
           {f0(after)}{unit}
         </span>
       </span>
@@ -63,16 +55,14 @@ export function RowToolsSection({ tools, enabled }) {
     parallel, fromPairs, undo,
   } = tools;
 
-  const btn = { width: '100%', padding: 8, fontSize: '0.75rem' };
   const pairs = Math.floor(lineCount / 2);
 
   return (
     <CollapsibleSection
       id="rows"
       title="แถวขนานจากเส้นที่วาด"
-      icon={<Rows3 size={15} />}
-      accent="#38adff"
       summary={lineCount > 0 ? `เส้นที่วาดไว้ ${lineCount} จุด` : 'ยังไม่ได้วาดเส้น'}
+      summaryTone={lineCount > 0 ? null : 'orange'}
     >
 
       {/*
@@ -80,27 +70,19 @@ export function RowToolsSection({ tools, enabled }) {
         เหลือไว้บนหน้าแค่สถานะสด ๆ ว่าวาดเส้นไว้แล้วหรือยังและได้กี่จุด
         เพราะเป็นตัวบอกว่ากดปุ่มสร้างได้หรือยัง ซ่อนไม่ได้
       */}
-      <Hint>
-        {lineCount === 0 && <><b>ยังไม่ได้วาดเส้น</b> — เลือกเครื่องมือเส้นตรงแล้วคลิกบนแผนที่ก่อน</>}
+      <p className="fold-note">
+        {lineCount === 0 && <>เลือกเครื่องมือ <b>“เส้นตรง”</b> แล้วคลิกบนแผนที่ก่อน</>}
         {lineCount > 0 && <>ตอนนี้มีจุดที่วาดไว้ {lineCount} จุด</>}
         <InfoTip label="แผงนี้ใช้อะไรเป็นข้อมูลเข้า">
           ทั้งสองเครื่องมือใช้ <b>เส้นตรง</b> ที่วาดไว้เป็นข้อมูลเข้า
           แล้วต่อเป็นเส้นทางเดียวพร้อมโค้งกลับหัวแถว
         </InfoTip>
-      </Hint>
+      </p>
 
       {/* ตัวเลือกร่วมของทั้งสองเครื่องมือ */}
-      <label style={{
-        display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', marginBottom: 10,
-        fontSize: '0.74rem', background: 'rgba(0,214,95,0.08)', border: '1px solid rgba(0,214,95,0.3)',
-        borderRadius: 8, padding: 10,
-      }}>
-        <input
-          type="checkbox" checked={avoidObstacles} style={{ marginTop: 2 }}
-          onChange={(e) => setAvoidObstacles(e.target.checked)}
-        />
-        <span>
-          <ShieldCheck size={13} style={{ verticalAlign: -2 }} /> หลบสิ่งกีดขวาง
+      <div className="fold-inline-row">
+        <label htmlFor="rows-avoid" style={{ cursor: 'pointer' }}>
+          หลบสิ่งกีดขวาง
           {/*
             คำอธิบายของสวิตช์นี้ยาวกว่าตัวสวิตช์เอง จึงย้ายเข้าปุ่ม !
             ข้อความยังสลับตามสถานะติ๊ก/ไม่ติ๊กเหมือนเดิม
@@ -114,115 +96,127 @@ export function RowToolsSection({ tools, enabled }) {
               : 'เส้นทางจะลากผ่านสิ่งกีดขวางตามที่วาด — ใช้ตอนอยากเห็นแนวจริง ๆ ก่อนตัดสินใจ '
                 + 'แล้วค่อยติ๊กกลับ'}
           </InfoTip>
-        </span>
-      </label>
+        </label>
+        <input
+          id="rows-avoid"
+          type="checkbox"
+          role="switch"
+          className="ios-switch"
+          checked={avoidObstacles}
+          onChange={(e) => setAvoidObstacles(e.target.checked)}
+        />
+      </div>
 
       {/* ------------------------------------------------ 1 */}
-      <Tool>
-        <div style={{ fontSize: '0.76rem', fontWeight: 600, marginBottom: 4 }}>
-          <Sparkles size={13} style={{ verticalAlign: -2 }} /> แถวขนานจากเส้นเดียว
-          {/*
-            วิธีใช้เครื่องมือย้ายเข้าปุ่ม ! ข้างชื่อเครื่องมือ
-            เหลือไว้บนหน้าแค่ความยาวแถวต้นแบบ เพราะวัดจากเส้นที่วาดไว้จริงตอนนี้
-          */}
-          <InfoTip label="แถวขนานจากเส้นเดียว">
-            วาดแค่ <b>แถวแรกแถวเดียว</b> (คลิกหัวแถวกับท้ายแถว) แล้วบอกว่าห่างกันเท่าไร กี่แถว
-            ไม่ต้องวาดกรอบพื้นที่
-          </InfoTip>
-        </div>
-        {templateLen > 0 && (
-          <Hint>แถวต้นแบบยาว {f0(templateLen)} ม.</Hint>
-        )}
-        <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
-          <div style={{ flex: 1 }}>
-            <span className="form-label" style={{ fontSize: '0.68rem' }}>ระยะห่างแถว (ม.)</span>
-            <input
-              type="number" step="0.05" min="0.2" className="donaus-input"
-              value={spacing} onChange={(e) => setSpacing(e.target.value)}
-            />
-          </div>
-          <div style={{ flex: 1 }}>
-            <span className="form-label" style={{ fontSize: '0.68rem' }}>จำนวนแถว</span>
-            <input
-              type="number" step="1" min="2" className="donaus-input"
-              value={count} onChange={(e) => setCount(e.target.value)}
-            />
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
-          {[[1, 'ขยายไปทางซ้ายของเส้น'], [-1, 'ขยายไปทางขวาของเส้น']].map(([v, label]) => (
-            <button
-              key={v}
-              className={`donaus-btn ${side === v ? 'primary' : ''}`}
-              style={{ flex: 1, padding: 6, fontSize: '0.68rem' }}
-              onClick={() => setSide(v)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="fold-sub">
+        จากเส้นเดียว
         {/*
-          บรรทัดนี้ไม่ย้ายเข้าปุ่ม ! — บอกว่าค่าที่ตั้งไว้ตอนนี้จะเดินแบบไหน
-          พร้อมระยะห่างต่ำสุดที่คำนวณจากขนาดขบวนจริง เป็นสถานะ ไม่ใช่คำอธิบาย
+          วิธีใช้เครื่องมือย้ายเข้าปุ่ม ! ข้างชื่อเครื่องมือ
+          เหลือไว้บนหน้าแค่ความยาวแถวต้นแบบ เพราะวัดจากเส้นที่วาดไว้จริงตอนนี้
         */}
-        <Hint>
-          {skipPreview <= 1
-            ? `แถวห่างพอให้กลับตัวได้เลย (ต้องการอย่างน้อย ${f2(minSpacing)} ม.) จะเดินเรียงทีละแถว`
-            : `แถวชิดกว่า ${f2(minSpacing)} ม. จะเดินแบบ "เว้น ${skipPreview} แถว" แล้ววนกลับมาเก็บแถวที่เว้นไว้ `
-              + '— เก็บครบเท่าเดิม แค่สลับลำดับ'}
-        </Hint>
-        <button
-          className="donaus-btn primary" style={btn}
-          onClick={parallel} disabled={busy || lineCount < 2 || !(Number(spacing) > 0) || !(Number(count) >= 2)}
-        >
-          {busy ? 'กำลังคำนวณ…' : `สร้าง ${count} แถว ห่างกัน ${f2(Number(spacing))} ม.`}
-        </button>
-      </Tool>
+        <InfoTip label="แถวขนานจากเส้นเดียว">
+          วาดแค่ <b>แถวแรกแถวเดียว</b> (คลิกหัวแถวกับท้ายแถว) แล้วบอกว่าห่างกันเท่าไร กี่แถว
+          ไม่ต้องวาดกรอบพื้นที่
+        </InfoTip>
+      </div>
+      {templateLen > 0 && (
+        <Hint>แถวต้นแบบยาว {f0(templateLen)} ม.</Hint>
+      )}
+      <div className="fold-grid2" style={{ marginTop: 0 }}>
+        <div className="fold-field">
+          <label className="ios-label" htmlFor="rows-spacing">ระยะห่างแถว (ม.)</label>
+          <input
+            id="rows-spacing"
+            type="number" step="0.05" min="0.2" className="ios-input is-compact"
+            value={spacing} onChange={(e) => setSpacing(e.target.value)}
+          />
+        </div>
+        <div className="fold-field">
+          <label className="ios-label" htmlFor="rows-count">จำนวนแถว</label>
+          <input
+            id="rows-count"
+            type="number" step="1" min="2" inputMode="numeric" className="ios-input is-compact"
+            value={count} onChange={(e) => setCount(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="seg" role="group" aria-label="ทิศที่ขยายแถว" style={{ marginTop: 10 }}>
+        {[[1, 'ขยายไปทางซ้าย'], [-1, 'ขยายไปทางขวา']].map(([v, label]) => (
+          <button
+            key={v}
+            type="button"
+            className={side === v ? 'is-on' : ''}
+            aria-pressed={side === v}
+            onClick={() => setSide(v)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {/*
+        บรรทัดนี้ไม่ย้ายเข้าปุ่ม ! — บอกว่าค่าที่ตั้งไว้ตอนนี้จะเดินแบบไหน
+        พร้อมระยะห่างต่ำสุดที่คำนวณจากขนาดขบวนจริง เป็นสถานะ ไม่ใช่คำอธิบาย
+      */}
+      <p className="ios-hint">
+        {skipPreview <= 1
+          ? `แถวห่างพอให้กลับตัวได้เลย (ต้องการอย่างน้อย ${f2(minSpacing)} ม.) จะเดินเรียงทีละแถว`
+          : `แถวชิดกว่า ${f2(minSpacing)} ม. จะเดินแบบ "เว้น ${skipPreview} แถว" แล้ววนกลับมาเก็บแถวที่เว้นไว้ `
+            + '— เก็บครบเท่าเดิม แค่สลับลำดับ'}
+      </p>
+      <button
+        type="button"
+        className="btn btn-soft btn-block"
+        style={{ marginTop: 10 }}
+        onClick={parallel} disabled={busy || lineCount < 2 || !(Number(spacing) > 0) || !(Number(count) >= 2)}
+      >
+        {busy ? 'กำลังคำนวณ…' : `สร้าง ${count} แถว ห่างกัน ${f2(Number(spacing))} ม.`}
+      </button>
 
       {/* ------------------------------------------------ 2 */}
-      <Tool>
-        <div style={{ fontSize: '0.76rem', fontWeight: 600, marginBottom: 4 }}>
-          <Rows3 size={13} style={{ verticalAlign: -2 }} /> วาดแถวเอง 2 คลิกต่อแถว
-          {/*
-            วิธีใช้กับที่ว่าเหมาะกับแปลงแบบไหน ย้ายเข้าปุ่ม ! ข้างชื่อเครื่องมือ
-            เหลือไว้บนหน้าแค่จำนวนแถวที่จับคู่ได้ตอนนี้ กับจุดที่ยังค้างอยู่ 1 จุด
-          */}
-          <InfoTip label="วาดแถวเอง 2 คลิกต่อแถว">
-            คลิกหัวแถวกับท้ายแถวสลับไปเรื่อย ๆ ทีละแถว ระบบจะจับเป็นคู่แล้วต่อโค้งให้เอง
-            <br /><br />เหมาะกับแปลงรูปทรงแปลก ๆ ที่แต่ละแถวยาวไม่เท่ากัน
+      <div className="fold-sub">
+        วาดเองทีละแถว (2 คลิกต่อแถว)
+        {/*
+          วิธีใช้กับที่ว่าเหมาะกับแปลงแบบไหน ย้ายเข้าปุ่ม ! ข้างชื่อเครื่องมือ
+          เหลือไว้บนหน้าแค่จำนวนแถวที่จับคู่ได้ตอนนี้ กับจุดที่ยังค้างอยู่ 1 จุด
+        */}
+        <InfoTip label="วาดแถวเอง 2 คลิกต่อแถว">
+          คลิกหัวแถวกับท้ายแถวสลับไปเรื่อย ๆ ทีละแถว ระบบจะจับเป็นคู่แล้วต่อโค้งให้เอง
+          <br /><br />เหมาะกับแปลงรูปทรงแปลก ๆ ที่แต่ละแถวยาวไม่เท่ากัน
+        </InfoTip>
+      </div>
+      {pairs > 0 && (
+        <Hint>ตอนนี้ได้ {pairs} แถว{lineCount % 2 === 1 && ' (มีจุดค้างอยู่ 1 จุด)'}</Hint>
+      )}
+      <div className="fold-inline-row">
+        <label htmlFor="rows-snap" style={{ cursor: 'pointer' }}>
+          บังคับให้ทุกแถวขนานกับแถวแรก
+          {/* เหตุผลว่าทำไมต้องมีสวิตช์นี้ ย้ายเข้าปุ่ม ! — เป็นที่มาของตัวเลือก ไม่ใช่สถานะที่ต้องคอยดู */}
+          <InfoTip label="บังคับให้ทุกแถวขนานกับแถวแรก">
+            คลิกด้วยมือให้ขนานเป๊ะไม่ได้ ถ้าไม่ขนานโค้งกลับหัวแถวจะเพี้ยน
           </InfoTip>
-        </div>
-        {pairs > 0 && (
-          <Hint>ตอนนี้ได้ {pairs} แถว{lineCount % 2 === 1 && ' (มีจุดค้างอยู่ 1 จุด)'}</Hint>
-        )}
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 8, fontSize: '0.72rem' }}>
-          <input type="checkbox" checked={snapParallel} onChange={(e) => setSnapParallel(e.target.checked)} />
-          <span>
-            บังคับให้ทุกแถวขนานกับแถวแรก
-            {/* เหตุผลว่าทำไมต้องมีสวิตช์นี้ ย้ายเข้าปุ่ม ! — เป็นที่มาของตัวเลือก ไม่ใช่สถานะที่ต้องคอยดู */}
-            <InfoTip label="บังคับให้ทุกแถวขนานกับแถวแรก">
-              คลิกด้วยมือให้ขนานเป๊ะไม่ได้ ถ้าไม่ขนานโค้งกลับหัวแถวจะเพี้ยน
-            </InfoTip>
-          </span>
         </label>
-        <button
-          className="donaus-btn primary" style={btn}
-          onClick={fromPairs} disabled={busy || pairs < 2}
-        >
-          {busy ? 'กำลังคำนวณ…' : `ต่อ ${pairs} แถวเป็นเส้นทาง`}
-        </button>
-      </Tool>
+        <input
+          id="rows-snap"
+          type="checkbox"
+          role="switch"
+          className="ios-switch"
+          checked={snapParallel}
+          onChange={(e) => setSnapParallel(e.target.checked)}
+        />
+      </div>
+      <button
+        type="button"
+        className="btn btn-soft btn-block"
+        style={{ marginTop: 8 }}
+        onClick={fromPairs} disabled={busy || pairs < 2}
+      >
+        {busy ? 'กำลังคำนวณ…' : `ต่อ ${pairs} แถวเป็นเส้นทาง`}
+      </button>
 
       {/* ------------------------------------------------ ผลลัพธ์ */}
       {report && (
-        <div style={{
-          background: 'rgba(0,0,0,0.3)', borderRadius: 8, padding: 10, marginTop: 4,
-          border: `1px solid ${report.after ? 'rgba(56,173,255,0.25)' : 'rgba(255,51,51,0.4)'}`,
-        }}>
-          <div style={{
-            fontSize: '0.74rem', fontWeight: 600, marginBottom: 6,
-            color: report.after ? 'inherit' : 'var(--accent-red)',
-          }}>
+        <div className={`fold-box rows-report${report.after ? '' : ' is-bad'}`} style={{ marginTop: 12 }}>
+          <div className={`rows-report-title${report.after ? '' : ' t-red'}`}>
             {report.after
               ? `${report.label}${report.rows ? ` — ${report.rows} แถว` : ''}${report.skip > 1 ? ` · เว้น ${report.skip} แถว` : ''}`
               : `${report.label} — ทำไม่ได้ (เส้นทางเดิมไม่ถูกแก้)`}
@@ -233,7 +227,7 @@ export function RowToolsSection({ tools, enabled }) {
               <Delta label="ระยะที่ขบวนชนสิ่งกีดขวาง" before={report.before?.hitM} after={report.after.hitM} unit=" ม." />
               <Delta label="มุมพับสูงสุด" before={report.before?.maxHitchDeg} after={report.after.maxHitchDeg} unit="°" />
               <Delta label="ความยาวเส้นทาง" before={report.before?.lenM} after={report.after.lenM} unit=" ม." better="more" />
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: 4 }}>
+              <div className="fold-box-sub" style={{ marginTop: 4 }}>
                 จุดทั้งหมด {report.after.points} จุด
                 {report.skipUsed > 1 && ` · เว้นแถว ${report.skipUsed}`}
                 {report.detoured > 0 && ` · อ้อมสิ่งกีดขวาง ${report.detoured} จุด`}
@@ -244,20 +238,18 @@ export function RowToolsSection({ tools, enabled }) {
             </>
           )}
           {report.warnings.map((w, i) => (
-            <div key={i} style={{
-              display: 'flex', gap: 6, marginTop: 6, fontSize: '0.68rem',
-              color: 'var(--accent-yellow)', lineHeight: 1.45,
-            }}>
-              <AlertTriangle size={12} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div key={i} className="rows-warn t-orange">
+              <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
               <span>{w}</span>
             </div>
           ))}
           {canUndo && (
             <button
-              className="donaus-btn" style={{ ...btn, marginTop: 8 }}
+              type="button"
+              className="btn btn-tint btn-block" style={{ marginTop: 8 }}
               onClick={undo} disabled={busy}
             >
-              <CornerUpLeft size={13} style={{ verticalAlign: -2 }} /> ย้อนกลับเส้นทางเดิม
+              <CornerUpLeft size={16} /> ย้อนกลับเส้นทางเดิม
             </button>
           )}
         </div>

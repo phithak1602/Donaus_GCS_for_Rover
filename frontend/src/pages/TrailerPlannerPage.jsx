@@ -41,6 +41,7 @@ import PlannerPage from './PlannerPage';
 
 export function TrailerPlannerPage({
   plan, trailerSize = null, telemetry, pixhawkConnected, mapOffset, setMapOffset, board,
+  onOpenConnection = null,
 }) {
   // เส้นทางที่จะส่งให้รถจริง (หลังลดจุดแล้ว) คือตัวที่ต้องตรวจและจำลอง
   const points = plan.uploadPlan?.points || [];
@@ -68,9 +69,9 @@ export function TrailerPlannerPage({
           จึงเป็นหน้าที่เจอกรณี "ระยะเผื่อตัดพื้นที่ขาด" บ่อยที่สุด
           ถ้าไม่แสดง ผู้ใช้จะเห็นแค่ว่าเส้นทางไม่เก็บมุมนั้น แล้วไม่รู้สาเหตุ */}
       {(plan.generateWarnings || []).length > 0 && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="callout is-orange plan-warn" role="alert">
           {plan.generateWarnings.map((w, i) => (
-            <div key={i} className={i > 0 ? 'mt-1' : ''}>{w}</div>
+            <div key={i}>{w}</div>
           ))}
         </div>
       )}
@@ -79,7 +80,6 @@ export function TrailerPlannerPage({
         sweepSpacing={plan.sweepSpacing}
         onUseWidthAsSpacing={(w) => plan.setSweepSpacing(w)}
       />
-      <RowToolsSection tools={rowTools} enabled={trailer.enabled} />
       {trailer.enabled && (
         <TrailerCheckSection check={trailer.check} geo={trailer.geo} pointCount={points.length} />
       )}
@@ -249,6 +249,9 @@ export function TrailerPlannerPage({
       setMapOffset={setMapOffset}
       board={board}
       extraPanels={extraPanels}
+      // แถวขนานจากเส้นที่วาด — อยู่ใน "เครื่องมือเพิ่มเติม" ของแท็บเส้นทาง
+      extraToolPanels={trailer.enabled ? <RowToolsSection tools={rowTools} enabled={trailer.enabled} /> : null}
+      onOpenConnection={onOpenConnection}
       extraLayers={extraLayers}
       beforeUpload={beforeUpload}
       // ไกด์ระหว่างวาดจะเตือนเป็นสีแดงเมื่อมุมชันเกินกว่าที่พ่วงรับได้

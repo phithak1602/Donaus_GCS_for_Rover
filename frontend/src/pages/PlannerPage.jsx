@@ -137,6 +137,11 @@ export function PlannerPage({
   const [footRoute, setFootRoute] = useState(null);
   const [footTurns, setFootTurns] = useState(null);
   const [footSend, setFootSend] = useState(null);
+  // สลับแท็บแล้วเริ่มดูจากบนสุดของแท็บนั้น (ทุกแท็บใช้ช่องเลื่อนเดียวกัน)
+  const planBodyRef = useRef(null);
+  useEffect(() => {
+    if (planBodyRef.current) planBodyRef.current.scrollTop = 0;
+  }, [panelTab]);
   const [showMissionManager, setShowMissionManager] = useState(false);
   const [serverMissions, setServerMissions] = useState([]);
   const [guideData, setGuideData] = useState({});
@@ -1170,7 +1175,7 @@ export function PlannerPage({
           </div>
 
           {/* ทุกแท็บวาดค้างไว้ ซ่อนเฉพาะที่ไม่ได้เลือก ค่าที่กรอกค้างไว้จึงไม่หาย */}
-          <div className="planner-body">
+          <div className="planner-body" ref={planBodyRef}>
             {/* ---- แท็บ เส้นทาง ---- */}
             <div id="plan-pane-route" role="tabpanel" aria-labelledby="plan-tab-route" hidden={panelTab !== 'route'}>
               {!draw.isDrawing && plan.rawWaypoints.length > 0 && (
