@@ -33,6 +33,12 @@ mp_src/
 # เป็นสำเนาของ backend + frontend/dist ที่สร้างใหม่ได้ทุกเมื่อ
 uplode_pi/
 
+# ---- ไฟล์ดีไซน์และภาพหน้าจอที่ใช้ตอนออกแบบ UI ----
+# เป็นของอ้างอิงตอนออกแบบ ไม่ใช่โค้ด และภาพหน้าจอรวมกันใหญ่ ~42 MB
+docs/design-reference/
+docs/ui-screenshots/
+docs/ui-screenshots.rar
+
 # ---- ของลับ ห้ามขึ้น git เด็ดขาด ----
 .env
 .env.*
