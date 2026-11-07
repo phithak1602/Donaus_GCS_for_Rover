@@ -63,7 +63,10 @@ export function useTelemetry() {
           toastAntiSpamRef.current[alert.text] = now;
           isToast = true;
         }
-        fresh.push({ ...alert, isToast });
+        // receivedAt = เวลาของเครื่องนี้ตอนได้รับ ใช้จับเวลาซ่อน toast
+        // (timestamp เป็นเวลาของ Pi ซึ่งอาจไม่ตรงกับมือถือ — Pi 3 ไม่มีถ่านเลี้ยงนาฬิกา
+        //  ตอนเป็นฮอตสปอตไม่มีเน็ตให้ตั้งเวลา ถ้าเทียบตรง ๆ toast จะไม่ขึ้นเลย)
+        fresh.push({ ...alert, isToast, receivedAt: now });
       });
 
       if (fresh.length === 0) return;

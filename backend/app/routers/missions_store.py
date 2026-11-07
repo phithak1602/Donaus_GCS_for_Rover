@@ -20,6 +20,7 @@ def _payload(req: MissionFileRequest):
         "obstacles": req.obstacles,
         "generatedWaypoints": req.generatedWaypoints,
         "station": req.station,
+        "uploadedWaypoints": req.uploadedWaypoints,
     }
 
 

@@ -101,6 +101,27 @@ async def download():
     return {"status": "success", "message": "Mission download started"}
 
 
+@router.get("/board")
+async def board_mission():
+    """ภารกิจที่อยู่บนบอร์ดจริงตอนนี้ (เท่าที่เซิร์ฟเวอร์รู้) — ใช้แสดงบนหน้าสถานะ
+
+    known = False หมายถึงยังไม่รู้ (ยังไม่ได้อ่าน / กำลังอ่าน / อัปโหลดไม่จบ / ไม่ได้ต่อบอร์ด)
+    """
+    bm = dict(state.telemetry_data.get("boardMission") or {})
+    return {"status": "success", **bm, "waypoints": state.board_points() if bm.get("known") else []}
+
+
+@router.post("/sync")
+async def sync_board_mission():
+    """สั่งอ่านภารกิจจากบอร์ดใหม่แบบเงียบ (ปุ่ม "อ่านภารกิจจากรถ" บนหน้าสถานะ)"""
+    if state.vehicle is None:
+        return {"status": "error", "message": "ยังไม่ได้เชื่อมต่อบอร์ด"}
+    if mission.is_busy():
+        return {"status": "error", "message": "กำลังรับ-ส่งภารกิจอยู่ รอให้เสร็จก่อน"}
+    await mission.start_sync(delay=0)
+    return {"status": "success", "message": "กำลังอ่านภารกิจจากรถ"}
+
+
 @router.get("/waypoints")
 async def get_downloaded():
     """คืนทั้งรายการเต็ม (items) และพิกัดล้วน (waypoints) เพื่อความเข้ากันได้"""

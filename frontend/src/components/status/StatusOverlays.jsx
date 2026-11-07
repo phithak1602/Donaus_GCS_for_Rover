@@ -389,13 +389,21 @@ export function ActiveMissionCard({ waypointCount, missionStats, points = [], bo
             {missionStats.distance > 1000 ? `${(missionStats.distance / 1000).toFixed(2)} กม.` : `${missionStats.distance.toFixed(0)} เมตร`}
           </span>
         </div>
-        <div className="ios-row is-xtall">
-          <span>ขนาดพื้นที่</span>
-          <span className="ios-row-value">
-            {Math.round(missionStats.area).toLocaleString('en-US')} ตร.ม.
-            <small>{(missionStats.area / 1600).toFixed(2)} ไร่</small>
-          </span>
-        </div>
+        {/* area = null เมื่อไม่รู้ว่าภารกิจในรถมาจากแปลงไหน (เช่น ส่งมาจาก Mission Planner) */}
+        {missionStats.area == null ? (
+          <div className="ios-row">
+            <span>ขนาดพื้นที่</span>
+            <span className="ios-row-value">{NO_DATA}</span>
+          </div>
+        ) : (
+          <div className="ios-row is-xtall">
+            <span>ขนาดพื้นที่</span>
+            <span className="ios-row-value">
+              {Math.round(missionStats.area).toLocaleString('en-US')} ตร.ม.
+              <small>{(missionStats.area / 1600).toFixed(2)} ไร่</small>
+            </span>
+          </div>
+        )}
         <div className="ios-row">
           <span>เวลาเดินหน้า</span>
           <span className="ios-row-value">{formatDuration(est.driveSeconds)}</span>
@@ -432,7 +440,8 @@ export function MissionProgressBar({ telemetry, empty = false }) {
         </div>
       </div>
       <div className="status-progress-item">
-        <div className="status-progress-label">ระยะที่เหลือ</div>
+        {/* ค่าคือระยะจากตัวรถถึง waypoint ถัดไป ไม่ใช่ระยะที่เหลือของทั้งงาน */}
+        <div className="status-progress-label" title="ระยะจากตัวรถถึงจุดถัดไป">ระยะถึงจุดถัดไป</div>
         <div className="status-progress-value tnum">
           {empty ? NO_DATA : (
             <>{telemetry.distanceToNext ?? 0} <small>ม.</small></>

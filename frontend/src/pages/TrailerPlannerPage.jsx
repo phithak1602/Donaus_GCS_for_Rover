@@ -38,6 +38,7 @@ import { useTrailerConfig } from '../hooks/useTrailerConfig';
 import { useTrailerSimulation } from '../hooks/useTrailerSimulation';
 import { useRowTools } from '../hooks/useRowTools';
 import PlannerPage from './PlannerPage';
+import { appConfirm } from '../lib/dialog';
 
 export function TrailerPlannerPage({
   plan, trailerSize = null, telemetry, pixhawkConnected, mapOffset, setMapOffset, board,
@@ -222,7 +223,8 @@ export function TrailerPlannerPage({
     const pivotsBad = sim.pivotsOverLimit;
     const bad = c.obstacleLegs + c.boundaryLegs + c.jackknifeLegs + pivots + (sim.stuck ? 1 : 0);
     if (bad === 0) return true;
-    return window.confirm(
+    // คืน Promise<boolean> — หน้าวางแผน await ผลของด่านนี้อยู่แล้ว
+    return appConfirm(
       'คำเตือนเรื่องพ่วงท้าย\n\n'
       + (pivots > 0
         ? `• รถหยุดหมุนอยู่กับที่ ${pivots} ครั้ง (มุมเกิน WP_PIVOT_ANGLE)\n`
@@ -233,7 +235,8 @@ export function TrailerPlannerPage({
       + `• ขบวนชนสิ่งกีดขวาง: ${c.obstacleLegs} ช่วง\n`
       + `• ขบวนออกนอกขอบเขต: ${c.boundaryLegs} ช่วง\n`
       + `• มุมพับสูงสุดตอนวิ่งจริง ${sim.maxHitchDeg.toFixed(1)}° (ชนที่ ${trailer.geo.jackknifeDeg.toFixed(0)}°)\n\n`
-      + 'เส้นทางนี้อาจทำให้พ่วงพับหรือชน ยืนยันส่งต่อไปหรือไม่?'
+      + 'เส้นทางนี้อาจทำให้พ่วงพับหรือชน ยืนยันส่งต่อไปหรือไม่?',
+      { danger: true, okLabel: 'ส่งต่อ' },
     );
   };
 

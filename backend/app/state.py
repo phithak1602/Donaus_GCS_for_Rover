@@ -46,6 +46,11 @@ telemetry_data = {
     "estimatedTime": "0 นาที",
     "alerts": [],
     "missionProgress": {"type": None, "current": 0, "total": 0},
+    # ภารกิจที่อยู่บนบอร์ดจริง (ไม่ใช่แผนที่หน้าเว็บบันทึกไว้) — หน้าสถานะแสดงชุดนี้
+    #   known   รู้แน่ว่าบนบอร์ดมีอะไร (อ่านจากบอร์ด หรือเพิ่งอัปโหลดสำเร็จ)
+    #   syncing กำลังอ่านจากบอร์ดอยู่ (ทำเองหลังเชื่อมต่อ)
+    #   seq     เพิ่มทุกครั้งที่เปลี่ยน — หน้าเว็บใช้รู้ว่าต้องโหลดรายการจุดใหม่
+    "boardMission": {"known": False, "syncing": False, "count": 0, "seq": 0, "source": None, "error": None},
     "rtk_injected_bytes": 0,
     "usage_stats": {"distance_m": 0.0, "time_s": 0.0},
 }
@@ -79,7 +84,11 @@ board_mission_limit = None
 mission_epoch = 0           # เพิ่มทุกครั้งที่เริ่มงานใหม่/ยกเลิก งานเก่าที่ epoch ไม่ตรงต้องหยุดเอง
 
 # --- ACK ของคำสั่ง / พารามิเตอร์ ---
-command_acks = {}
+command_acks = {}       # cmd -> เวลาที่ได้ ACK ล่าสุด (0 = ยังไม่ได้)
+command_results = {}    # cmd -> MAV_RESULT ของ ACK ล่าสุด
+command_labels = {}     # cmd -> ชื่อคำสั่งที่ผู้ใช้กด (มีเฉพาะตอนรอผล) ใช้แจ้งผลครั้งเดียวต่อการกด
+command_seq = {}        # cmd -> เลขครั้งที่สั่ง คำสั่งใหม่ชนิดเดียวกันมาแทน งานเก่าเลิกเอง
+mode_request_seq = 0    # เหมือน command_seq แต่สำหรับการเปลี่ยนโหมด
 param_values = {}
 param_events = {}
 
@@ -141,18 +150,72 @@ def haversine(lat1, lon1, lat2, lon2):
     return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def add_alert(text, severity=4):
-    """เพิ่มข้อความแจ้งเตือนเข้าคิวที่ frontend อ่านผ่าน WebSocket"""
+# ---------------------------------------------------------------------------
+# ภารกิจที่อยู่บนบอร์ดจริง
+# ---------------------------------------------------------------------------
+board_mission_items = []    # MissionItem ทั้งชุด (seq 0 = HOME) ของภารกิจที่รู้ว่าอยู่บนบอร์ด
+
+
+def board_points(items=None):
+    """จุดที่มีพิกัดของภารกิจ (ไม่นับ HOME seq 0 และคำสั่งที่ไม่มีพิกัด เช่น RTL)"""
+    items = board_mission_items if items is None else items
+    out = []
+    for it in list(items)[1:]:
+        lat = getattr(it, "lat", None) if not isinstance(it, dict) else it.get("lat")
+        lng = getattr(it, "lng", None) if not isinstance(it, dict) else it.get("lng")
+        if lat or lng:
+            out.append({"lat": lat, "lng": lng})
+    return out
+
+
+def _board_state(**kw):
+    prev = telemetry_data.get("boardMission") or {}
+    nxt = {"known": False, "syncing": False, "count": 0, "seq": prev.get("seq", 0) + 1,
+           "source": None, "error": None}
+    nxt.update(kw)
+    telemetry_data["boardMission"] = nxt
+
+
+def set_board_mission(items, source):
+    """รู้แน่แล้วว่าบนบอร์ดมีภารกิจชุดนี้ (ดึงมาเอง หรืออัปโหลดสำเร็จ)"""
+    global board_mission_items
+    board_mission_items = list(items or [])
+    _board_state(known=True, count=len(board_points()), source=source)
+
+
+def forget_board_mission(error=None):
+    """ไม่รู้แล้วว่าบนบอร์ดมีอะไร (กำลังเขียนทับ / อัปโหลดไม่จบ / ตัดการเชื่อมต่อ / อ่านไม่สำเร็จ)"""
+    global board_mission_items
+    board_mission_items = []
+    _board_state(error=error)
+
+
+def mark_board_syncing(on):
+    bm = dict(telemetry_data.get("boardMission") or {})
+    bm["syncing"] = bool(on)
+    if on:
+        bm["error"] = None
+    telemetry_data["boardMission"] = bm
+
+
+def add_alert(text, severity=4, cmd=None):
+    """เพิ่มข้อความแจ้งเตือนเข้าคิวที่ frontend อ่านผ่าน WebSocket
+
+    cmd  ชื่อคำสั่งที่ข้อความนี้เป็น "ผล" ของมัน (ค่าเดียวกับที่ API ตอบกลับตอนกด)
+         หน้าเว็บใช้จับคู่ผลกับปุ่มที่กด โดยไม่ต้องเทียบเวลา (นาฬิกา Pi กับมือถือ
+         อาจไม่ตรงกัน โดยเฉพาะตอนเป็นฮอตสปอตที่ไม่มีอินเทอร์เน็ตให้ตั้งเวลา)
+    """
     global alert_counter
     alert_counter += 1
     alerts = telemetry_data.setdefault("alerts", [])
-    alerts.append(
-        {
-            "id": alert_counter,
-            "timestamp": time.time(),
-            "severity": severity,
-            "text": text,
-        }
-    )
+    item = {
+        "id": alert_counter,
+        "timestamp": time.time(),
+        "severity": severity,
+        "text": text,
+    }
+    if cmd:
+        item["cmd"] = cmd
+    alerts.append(item)
     if len(alerts) > 50:
         alerts.pop(0)

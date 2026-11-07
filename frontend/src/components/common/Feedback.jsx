@@ -18,6 +18,11 @@ export function LoadingOverlay({ show, title, detail }) {
 }
 
 const TOAST_MS = 6000;
+/** ข้อความวิกฤติ (เช่น สั่ง HOLD ไม่สำเร็จ) ค้างนานกว่า จะได้ไม่พลาด */
+const TOAST_CRITICAL_MS = 12000;
+const toastMs = (m) => ((m.severity ?? 6) <= 2 ? TOAST_CRITICAL_MS : TOAST_MS);
+/** เวลาที่หน้าเว็บได้รับข้อความ (นาฬิกาเครื่องเดียวกับ Date.now() เสมอ) */
+const shownAt = (m) => m.receivedAt ?? (m.timestamp || 0) * 1000;
 
 /**
  * แถบข้อความลอยมุมล่างขวา แสดง 6 วินาทีแล้วหาย
@@ -32,7 +37,7 @@ export function Toasts({ messages }) {
   const [, setTick] = React.useState(0);
 
   const toasts = messages.filter((m) => m.isToast);
-  const newest = toasts.length > 0 ? Math.max(...toasts.map((m) => m.timestamp || 0)) : 0;
+  const newest = toasts.length > 0 ? Math.max(...toasts.map(shownAt)) : 0;
 
   React.useEffect(() => {
     if (toasts.length === 0) return undefined;
@@ -41,7 +46,7 @@ export function Toasts({ messages }) {
   }, [toasts.length, newest]);
 
   const now = Date.now();
-  const visible = toasts.filter((m) => now - (m.timestamp || 0) * 1000 < TOAST_MS);
+  const visible = toasts.filter((m) => now - shownAt(m) < toastMs(m));
 
   return (
     <div className="toast-stack" aria-live="polite">
@@ -51,7 +56,7 @@ export function Toasts({ messages }) {
           <div key={msg.id} className={`toast glass${isError ? ' is-error' : ''}`} role={isError ? 'alert' : 'status'}>
             <div className="toast-head">
               {isError ? <ShieldAlert size={16} /> : <Radio size={16} />}
-              <span>{isError ? 'System Alert' : 'System Message'}</span>
+              <span>{msg.severity <= 2 ? 'แจ้งเตือนสำคัญ' : isError ? 'แจ้งเตือนจากระบบ' : 'ข้อความจากระบบ'}</span>
             </div>
             <div className="toast-text">{msg.text}</div>
           </div>

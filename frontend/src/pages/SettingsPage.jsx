@@ -4,11 +4,13 @@
 //
 // หน้าตาแบบแอป Settings ของ iPad: รายการหมวดอยู่ซ้าย เนื้อหาอยู่ขวา
 // มือถือ: เห็นรายการหมวดก่อน แตะแล้วเข้าไปดูทีละหมวด มีปุ่มย้อนกลับ "ตั้งค่า"
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Activity, ChevronLeft, ChevronRight, Navigation, Play, RefreshCw, SlidersHorizontal, Wifi,
+  Activity, AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Navigation, Play, RefreshCw,
+  SlidersHorizontal, Wifi,
 } from 'lucide-react';
 import * as api from '../lib/api';
+import { appAlert, appConfirm } from '../lib/dialog';
 import WifiManager from '../components/settings/WifiManager';
 import { useHelpMode } from '../hooks/useHelpMode';
 import { useTheme } from '../hooks/useTheme';
@@ -71,7 +73,7 @@ export function SettingsPage({ systemMessages, pixhawkConnected }) {
         <div className="settings-inner" aria-label={active.label}>
           {tab === 'display' && <DisplayTab />}
           {tab === 'messages' && <MessagesTab systemMessages={systemMessages} />}
-          {tab === 'actions' && <ActionsTab pixhawkConnected={pixhawkConnected} />}
+          {tab === 'actions' && <ActionsTab pixhawkConnected={pixhawkConnected} systemMessages={systemMessages} />}
           {tab === 'params' && <NavParamsTab pixhawkConnected={pixhawkConnected} />}
           {tab === 'wifi' && <WifiManager />}
         </div>
@@ -193,7 +195,61 @@ const RELAYS = [
   { num: 4, label: 'ว่าง' },
 ];
 
-function ActionsTab({ pixhawkConnected }) {
+/** backend รอคำยืนยันนานสุด 4 วินาที — เผื่อเวลาส่งข้อความกลับมาอีกนิด */
+const CMD_RESULT_WAIT_MS = 7000;
+
+/** id ของข้อความล่าสุดที่หน้าเว็บมีอยู่ (เลขลำดับจาก backend — ไม่ขึ้นกับนาฬิกาเครื่องไหน) */
+const lastMessageId = (msgs) => (msgs || []).reduce((mx, m) => Math.max(mx, Number(m.id) || 0), 0);
+
+/**
+ * แถบผลคำสั่งล่าสุดใต้ปุ่ม — ผู้ใช้รู้ทันทีว่ารถทำตามแล้วหรือยัง
+ * (เดิมกดแล้วเงียบ ถ้าวิทยุขาดคำสั่งก็หายไปโดยไม่มีอะไรบอก)
+ *
+ * จับคู่ผลกับปุ่มด้วย "ชื่อคำสั่ง" (cmd) ที่ backend ติดมากับทั้งคำตอบตอนกดและข้อความผล
+ * และนับเฉพาะข้อความที่ id ใหม่กว่าตอนกด — ไม่เทียบเวลา เพราะนาฬิกาของ Pi กับมือถือ
+ * อาจไม่ตรงกัน (ตอนเป็นฮอตสปอต Pi ไม่มีอินเทอร์เน็ตให้ตั้งเวลา)
+ */
+function CommandStatus({ pending, systemMessages }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!pending) return undefined;
+    const t = setInterval(() => setTick((n) => n + 1), 500);
+    const stop = setTimeout(() => clearInterval(t), CMD_RESULT_WAIT_MS + 15000);
+    return () => { clearInterval(t); clearTimeout(stop); };
+  }, [pending]);
+  if (!pending) return null;
+
+  // ข้อความใหม่สุดอยู่หน้า — กลับลำดับแล้วหาผลแรกของคำสั่งนี้หลังจากกด
+  const result = pending.cmd
+    ? [...(systemMessages || [])].reverse().find((m) => (Number(m.id) || 0) > pending.baseId && m.cmd === pending.cmd)
+    : null;
+  const waited = Date.now() - pending.at;
+  if (!result && waited > CMD_RESULT_WAIT_MS + 15000) return null;
+
+  let tone = 'is-tint';
+  let Icon = Loader2;
+  let text = 'ส่งคำสั่งแล้ว — กำลังรอบอร์ดยืนยัน...';
+  if (result) {
+    const bad = result.severity <= 4;
+    tone = bad ? 'is-red' : 'is-green';
+    Icon = bad ? AlertTriangle : CheckCircle2;
+    text = result.text;
+  } else if (waited > CMD_RESULT_WAIT_MS) {
+    tone = 'is-orange';
+    Icon = AlertTriangle;
+    text = 'ยังไม่ได้รับผลจากเซิร์ฟเวอร์ — ตรวจสถานะรถบนหน้าสถานะ หรือกดสั่งอีกครั้ง';
+  }
+  return (
+    <div className={`callout ${tone} settings-cmd-status`} role="status" aria-live="polite">
+      <Icon size={18} className={`sw-2${Icon === Loader2 ? ' spin' : ''}`} aria-hidden="true" />
+      <span>{text}</span>
+    </div>
+  );
+}
+
+function ActionsTab({ pixhawkConnected, systemMessages }) {
+  // คำสั่งล่าสุดที่รอผล: { baseId, cmd, at } (at ใช้นับเวลารอฝั่งหน้าเว็บอย่างเดียว)
+  const [pending, setPending] = useState(null);
   /**
    * คำสั่งที่ทำให้รถขยับได้ ต้องถามก่อนเสมอ
    *
@@ -204,10 +260,24 @@ function ActionsTab({ pixhawkConnected }) {
    * DISARM / HOLD ไม่ต้องถาม เพราะเป็นการหยุด ซึ่งยิ่งกดง่ายยิ่งดี
    */
   const guard = (fn, confirmMsg = null) => async () => {
-    if (!pixhawkConnected) return alert('กรุณาเชื่อมต่อบอร์ดก่อน!');
-    if (confirmMsg && !window.confirm(confirmMsg)) return;
-    const data = await fn();
-    if (data.status !== 'success') alert('คำสั่งล้มเหลว: ' + data.message);
+    if (!pixhawkConnected) return appAlert('กรุณาเชื่อมต่อบอร์ดก่อน', { tone: 'warning' });
+    // ถามด้วยกล่องของเว็บเอง ปุ่มยืนยันสีแดงและโฟกัสเริ่มที่ "ยกเลิก" กันกด Enter พลาด
+    if (confirmMsg && !(await appConfirm(confirmMsg, { danger: true, okLabel: 'ยืนยัน' }))) return;
+    const mine = { baseId: lastMessageId(systemMessages), cmd: null, at: Date.now() };
+    setPending(mine);
+    let data;
+    try {
+      data = await fn();
+    } catch (e) {
+      data = { status: 'error', message: `ติดต่อเซิร์ฟเวอร์ไม่ได้: ${e.message}` };
+    }
+    if (data?.status !== 'success') {
+      setPending(null);
+      appAlert(data?.message || 'ไม่ทราบสาเหตุ', { title: 'ส่งคำสั่งไม่สำเร็จ', tone: 'error' });
+      return;
+    }
+    // รู้ชื่อคำสั่งแล้ว (ถ้ามีการกดปุ่มอื่นตามมาระหว่างรอ ไม่ทับของใหม่)
+    setPending((p) => (p === mine ? { ...mine, cmd: data.cmd || null } : p));
   };
 
   /** ข้อความยืนยันของแต่ละโหมด (null = ไม่ต้องถาม) */
@@ -249,6 +319,8 @@ function ActionsTab({ pixhawkConnected }) {
           </button>
         ))}
       </div>
+
+      <CommandStatus pending={pending} systemMessages={systemMessages} />
 
       <span className="ios-caption">สวิตช์ Relay</span>
       <div className="ios-group is-card">
@@ -315,7 +387,7 @@ function NavParamsTab({ pixhawkConnected }) {
   const [readAt, setReadAt] = useState(null);
 
   const read = async () => {
-    if (!pixhawkConnected) return alert('กรุณาเชื่อมต่อบอร์ดก่อน!');
+    if (!pixhawkConnected) return appAlert('กรุณาเชื่อมต่อบอร์ดก่อน', { tone: 'warning' });
     setBusy(true);
     try {
       const data = await api.getParams(NAV_PARAMS.map((p) => p.name));
@@ -324,28 +396,32 @@ function NavParamsTab({ pixhawkConnected }) {
         setMissing(data.missing || []);
         setEdits({});
         setReadAt(new Date());
-      } else alert(data.message);
+      } else appAlert(data.message, { title: 'อ่านค่าจากบอร์ดไม่สำเร็จ', tone: 'error' });
     } finally {
       setBusy(false);
     }
   };
 
   const write = async () => {
-    if (!pixhawkConnected) return alert('กรุณาเชื่อมต่อบอร์ดก่อน!');
+    if (!pixhawkConnected) return appAlert('กรุณาเชื่อมต่อบอร์ดก่อน', { tone: 'warning' });
     const payload = {};
     Object.entries(edits).forEach(([k, v]) => {
       if (v !== '' && !Number.isNaN(Number(v))) payload[k] = Number(v);
     });
-    if (Object.keys(payload).length === 0) return alert('ยังไม่มีค่าที่แก้ไข');
-    if (!window.confirm(`ยืนยันเขียนค่าลงบอร์ด?\n\n${Object.entries(payload).map(([k, v]) => `${k} = ${v}`).join('\n')}`)) return;
+    if (Object.keys(payload).length === 0) return appAlert('ยังไม่มีค่าที่แก้ไข', { tone: 'info' });
+    const ok = await appConfirm(
+      `ยืนยันเขียนค่าลงบอร์ด?\n\n${Object.entries(payload).map(([k, v]) => `${k} = ${v}`).join('\n')}`,
+      { okLabel: 'เขียนลงบอร์ด', danger: true },
+    );
+    if (!ok) return;
 
     setBusy(true);
     try {
       const data = await api.setParams(payload);
       if (data.status === 'success') {
-        alert('เขียนค่าเรียบร้อย');
+        appAlert('เขียนค่าเรียบร้อย', { tone: 'success' });
         await read();
-      } else alert(data.message);
+      } else appAlert(data.message, { title: 'เขียนค่าไม่สำเร็จ', tone: 'error' });
     } finally {
       setBusy(false);
     }

@@ -64,6 +64,43 @@ def resume_streams():
     request_streams(1)
 
 
+# ความหมายของ MAV_RESULT ที่ผู้ใช้อ่านเข้าใจ
+_RESULT_TEXT = {
+    1: "บอร์ดยังทำไม่ได้ตอนนี้",
+    2: "บอร์ดไม่อนุญาต",
+    3: "บอร์ดไม่รองรับคำสั่งนี้",
+    4: "บอร์ดทำไม่สำเร็จ",
+    6: "ถูกยกเลิก",
+}
+
+
+def _report_command_ack(cmd, result):
+    """แจ้งผลคำสั่งที่ผู้ใช้กด — ครั้งเดียวต่อการกด
+
+    เดิมแจ้งทุก ACK ที่เข้ามา ผลคือ
+      * "ACK: Command 410 Accepted" ขึ้นทุกครั้งที่เชื่อมต่อ (เป็นคำสั่งขอตำแหน่ง HOME
+        ที่ระบบส่งเอง ผู้ใช้ไม่ได้กด)
+      * กด ARM ครั้งเดียวขึ้น Accepted สองบรรทัด เพราะเราส่งซ้ำเผื่อแพ็กเก็ตหาย
+        แล้วบอร์ดตอบทุกครั้ง
+    ตอนนี้แจ้งเฉพาะคำสั่งที่มีป้ายชื่อ (ผู้ใช้กดเอง) และลบป้ายทิ้งทันทีที่แจ้งแล้ว
+    """
+    if result == mavutil.mavlink.MAV_RESULT_IN_PROGRESS:
+        return  # ยังไม่จบ รอคำตอบสุดท้าย
+    label = state.command_labels.pop(cmd, None)
+    if not label:
+        return
+    if result == mavutil.mavlink.MAV_RESULT_ACCEPTED:
+        add_alert(f"บอร์ดรับคำสั่ง {label} แล้ว", 6, cmd=label)
+        return
+    reason = _RESULT_TEXT.get(result, f"รหัส {result}")
+    extra = ""
+    if cmd == mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM and label == "ARM":
+        extra = " — ดูสาเหตุจากข้อความ PreArm ในหน้าตั้งค่า › ข้อความระบบ"
+    # คำสั่งหยุด (DISARM / HOLD) ถูกปฏิเสธ = วิกฤติ
+    stop = label in ("DISARM", "เปลี่ยนโหมดเป็น HOLD")
+    add_alert(f"บอร์ดปฏิเสธคำสั่ง {label}: {reason} (รหัส {result}){extra}", 2 if stop else 3, cmd=label)
+
+
 def _update_mission_progress():
     """คำนวณระยะถึงจุดถัดไปและเวลาที่เหลือ
 
@@ -368,17 +405,8 @@ def mavlink_thread():
             elif mtype == "COMMAND_ACK":
                 print(f"[{time.strftime('%H:%M:%S')}] COMMAND_ACK: cmd={msg.command} result={msg.result}")
                 state.command_acks[msg.command] = time.time()
-
-                ok = msg.result == mavutil.mavlink.MAV_RESULT_ACCEPTED
-                cmd_text = f"Command {msg.command}"
-                if msg.command == mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM:
-                    cmd_text = "Arm/Disarm"
-                elif msg.command == mavutil.mavlink.MAV_CMD_DO_SET_RELAY:
-                    cmd_text = "Relay Control"
-                add_alert(
-                    f"ACK: {cmd_text} {'Accepted' if ok else f'Denied (Code: {msg.result})'}",
-                    6 if ok else 3,
-                )
+                state.command_results[msg.command] = msg.result
+                _report_command_ack(msg.command, msg.result)
 
             elif mtype == "HEARTBEAT":
                 # ใช้ดูว่าลิงก์ยังมีชีวิตอยู่จริงไหม ไม่ใช่แค่ดองเกิลยังเสียบอยู่
@@ -819,6 +847,8 @@ def disconnect():
     telemetry_data["gpsAccuracy"] = None
     telemetry_data["gps2Accuracy"] = None
     telemetry_data["posAge"] = None
+    # ตัดการเชื่อมต่อแล้วไม่รู้ว่าบนบอร์ดมีภารกิจอะไร (อาจถูกส่งจากที่อื่นระหว่างนั้น)
+    state.forget_board_mission()
     # ต้องรีเซ็ต ไม่งั้นพอต่อบอร์ดใหม่ GPS_RAW_INT จะถูกกันไว้ตลอด
     _last_global_pos = 0.0
     _ekf_seen = False

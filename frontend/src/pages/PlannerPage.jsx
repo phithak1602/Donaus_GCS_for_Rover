@@ -48,6 +48,7 @@ import MissionManagerModal from '../components/modals/MissionManagerModal';
 
 import { useSimulation } from '../hooks/useSimulation';
 import { useShapeDrawing } from '../hooks/useShapeDrawing';
+import { appAlert, appConfirm } from '../lib/dialog';
 
 /**
  * @param {object} props
@@ -487,11 +488,14 @@ export function PlannerPage({
 
   // ---- อัปโหลด / ดาวน์โหลดภารกิจ ----
   const handleUpload = async () => {
-    if (!pixhawkConnected) return alert('กรุณาเชื่อมต่อบอร์ดก่อน!');
+    if (!pixhawkConnected) return appAlert('กรุณาเชื่อมต่อบอร์ดก่อน', { tone: 'warning' });
     // ด่านตรวจเพิ่มของโหมดพ่วง (ถ้ามี)
     if (beforeUpload && (await beforeUpload()) === false) return;
     const points = plan.uploadPlan.points;
-    if (points.length === 0) return alert('กรุณาสร้างเส้นทางก่อนอัปโหลด!');
+    if (points.length === 0) return appAlert('กรุณาสร้างเส้นทางก่อนอัปโหลด', { tone: 'warning' });
+
+    // กล่องยืนยันของด่านความปลอดภัยด้านล่าง — ปุ่มยืนยันสีแดง โฟกัสเริ่มที่ "กลับไปแก้"
+    const SAFETY = { danger: true, okLabel: 'อัปโหลดต่อ', cancelLabel: 'กลับไปแก้' };
 
     /**
      * ด่านแรก: ระยะเผื่อพอให้ "ตัวรถ" ผ่านไหม
@@ -513,7 +517,7 @@ export function PlannerPage({
       lines.push('', `ระยะเผื่อรอบสิ่งกีดขวางตอนนี้ ${plan.obstacleClearance} ม.`);
       lines.push('เพิ่มค่านี้แล้วกดคำนวณเส้นทางใหม่ก่อนจะปลอดภัยกว่ามาก', '');
       lines.push('ยืนยันอัปโหลดต่อไปหรือไม่?');
-      if (!window.confirm(lines.join('\n'))) return;
+      if (!(await appConfirm(lines.join('\n'), SAFETY))) return;
     }
 
     /**
@@ -523,24 +527,26 @@ export function PlannerPage({
      * หลังข้ามจุดที่ชิดกันกว่า WP_RADIUS ซึ่งเป็นคนละเส้นกันได้
      */
     if (plan.uploadPlan.boardCrossings > plan.uploadPlan.crossings) {
-      const ok = window.confirm(
+      const ok = await appConfirm(
         'คำเตือนความปลอดภัย\n\n'
           + `บอร์ดตั้ง WP_RADIUS ไว้ ${plan.effectiveWpRadius} ม. ซึ่งกว้างกว่าระยะห่างของจุดที่วางไว้เพื่ออ้อมสิ่งกีดขวาง\n`
           + `บอร์ดจะข้ามจุดเหล่านั้นแล้ววิ่งตัดผ่านสิ่งกีดขวาง ${plan.uploadPlan.boardCrossings} ช่วง\n\n`
           + 'แนะนำให้ลด WP_RADIUS ในบอร์ด หรือเพิ่ม "ระยะเผื่อรอบสิ่งกีดขวาง" ก่อน\n\n'
-          + 'ยืนยันอัปโหลดต่อไปหรือไม่?'
+          + 'ยืนยันอัปโหลดต่อไปหรือไม่?',
+        SAFETY,
       );
       if (!ok) return;
     }
 
     // ด่านสุดท้าย: ถ้าเส้นทางยังตัดผ่านสิ่งกีดขวาง ต้องให้ผู้ใช้ยืนยันก่อนเสมอ
     if (plan.uploadPlan.crossings > 0) {
-      const ok = window.confirm(
+      const ok = await appConfirm(
         `คำเตือนความปลอดภัย\n\n` +
           `เส้นทางนี้ยังตัดผ่านสิ่งกีดขวาง ${plan.uploadPlan.crossings} ช่วง\n` +
           `(ช่วงแรกอยู่ที่จุดที่ ${plan.uploadPlan.crossingIndex + 1})\n\n` +
           `แนะนำให้ปรับรูปสิ่งกีดขวาง เพิ่ม "ระยะห่างเส้น" หรือเปลี่ยนองศาการกวาดก่อน\n\n` +
-          `ยืนยันอัปโหลดต่อไปหรือไม่?`
+          `ยืนยันอัปโหลดต่อไปหรือไม่?`,
+        SAFETY,
       );
       if (!ok) return;
     }
@@ -554,12 +560,13 @@ export function PlannerPage({
      */
     if (items.length > capacity.maxItems) {
       const need = suggestSdMissionKb(items.length);
-      return alert(
-        `ไม่สามารถอัปโหลดได้: จำนวนรายการ ${items.length} เกินที่บอร์ดเก็บได้ `
+      return appAlert(
+        `จำนวนรายการ ${items.length} เกินที่บอร์ดเก็บได้ `
           + `(${capacity.maxItems} รายการ จาก${capacitySource(capacity.sdMissionKb)})\n\n`
           + 'วิธีแก้ เลือกอย่างใดอย่างหนึ่ง\n'
           + `  1. ตั้ง BRD_SD_MISSION = ${need} ในบอร์ด แล้วรีบูต (ต้องมีการ์ด SD)\n`
-          + '  2. เพิ่ม "ระยะห่างเส้น" หรือ "ระยะขาสั้นสุด" เพื่อลดจำนวนจุด'
+          + '  2. เพิ่ม "ระยะห่างเส้น" หรือ "ระยะขาสั้นสุด" เพื่อลดจำนวนจุด',
+        { title: 'ไม่สามารถอัปโหลดได้', tone: 'error' },
       );
     }
 
@@ -575,10 +582,12 @@ export function PlannerPage({
     try {
       const data = await api.uploadMission(items, { wpRadius });
       if (data.status !== 'success') {
-        alert('คำสั่งอัปโหลดล้มเหลว: ' + data.message);
+        appAlert(data.message, { title: 'อัปโหลดภารกิจไม่สำเร็จ', tone: 'error' });
         return;
       }
       // เก็บแผนที่ใช้งานอยู่ไว้ให้หน้าสถานะแสดง
+      // uploadedWaypoints = จุดที่ส่งขึ้นบอร์ดจริง (ไม่นับ HOME / คำสั่งไม่มีพิกัด)
+      // หน้าสถานะเทียบกับภารกิจที่อ่านจากบอร์ด ถ้าตรงกันจึงแสดงขอบเขตแปลงของแผนนี้
       await api
         .saveActiveWaypoint({
           name: 'active',
@@ -587,23 +596,24 @@ export function PlannerPage({
           lineBreaks: plan.lineBreaks,
           obstacles: plan.obstacles,
           generatedWaypoints: plan.rawWaypoints,
+          uploadedWaypoints: items.slice(1).filter((it) => it.lat || it.lng).map((it) => [it.lat, it.lng]),
         })
         .catch((e) => console.error('Failed to save active waypoint', e));
     } catch (e) {
-      alert('ไม่สามารถเชื่อมต่อ Backend ได้: ' + e.message);
+      appAlert(e.message, { title: 'ติดต่อเซิร์ฟเวอร์ไม่ได้', tone: 'error' });
     } finally {
       setIsUploading(false);
     }
   };
 
   const handleDownload = async () => {
-    if (!pixhawkConnected) return alert('กรุณาเชื่อมต่อบอร์ดก่อน!');
+    if (!pixhawkConnected) return appAlert('กรุณาเชื่อมต่อบอร์ดก่อน', { tone: 'warning' });
     setIsDownloading(true);
     try {
       const data = await api.downloadMission();
-      if (data.status !== 'success') alert('คำสั่งดาวน์โหลดล้มเหลว: ' + data.message);
+      if (data.status !== 'success') appAlert(data.message, { title: 'ดึงภารกิจจากรถไม่สำเร็จ', tone: 'error' });
     } catch (e) {
-      alert('ไม่สามารถเชื่อมต่อ Backend ได้: ' + e.message);
+      appAlert(e.message, { title: 'ติดต่อเซิร์ฟเวอร์ไม่ได้', tone: 'error' });
     } finally {
       setIsDownloading(false);
     }
@@ -614,7 +624,7 @@ export function PlannerPage({
     if (downloadedWaypoints.length === 0) return;
     plan.setRawWaypoints(downloadedWaypoints);
     setDownloadedWaypoints([]);
-    alert(`นำเข้าเส้นทางจากรถ ${downloadedWaypoints.length} จุด มาแก้ไขต่อได้แล้ว`);
+    appAlert(`นำเข้าเส้นทางจากรถ ${downloadedWaypoints.length} จุด มาแก้ไขต่อได้แล้ว`, { tone: 'success' });
   };
 
   // ---- นำเข้า / ส่งออกไฟล์รูปแบบ Mission Planner ----
@@ -622,7 +632,7 @@ export function PlannerPage({
 
   const exportItems = () => {
     if (plan.uploadPlan.points.length === 0) {
-      alert('ไม่มีจุด Waypoint ให้ Export');
+      appAlert('ไม่มีจุด Waypoint ให้ Export', { tone: 'warning' });
       return null;
     }
     return plan.buildItems(resolveHome());
@@ -647,13 +657,13 @@ export function PlannerPage({
         const items = parseMissionText(file.name, evt.target.result);
         const points = itemsToPoints(items);
         if (points.length === 0) {
-          alert('ไม่พบคำสั่ง NAV_WAYPOINT ในไฟล์นี้');
+          appAlert('ไม่พบคำสั่ง NAV_WAYPOINT ในไฟล์นี้', { tone: 'error' });
           return;
         }
         plan.setRawWaypoints(points);
-        alert(`โหลดพิกัดสำเร็จ ${points.length} จุด`);
+        appAlert(`โหลดพิกัดสำเร็จ ${points.length} จุด`, { tone: 'success' });
       } catch (err) {
-        alert('อ่านไฟล์ไม่สำเร็จ: ' + err.message);
+        appAlert(err.message, { title: 'อ่านไฟล์ไม่สำเร็จ', tone: 'error' });
       }
     };
     reader.readAsText(file);
@@ -674,16 +684,16 @@ export function PlannerPage({
   });
 
   const handleSaveServer = async (name) => {
-    if (!name) return alert('กรุณาตั้งชื่อแปลง');
+    if (!name) return appAlert('กรุณาตั้งชื่อแปลง', { tone: 'warning' });
     const data = await api.saveMission(planPayload(name));
     if (data.status === 'success') {
-      alert('บันทึกลงเซิร์ฟเวอร์เรียบร้อย!');
+      appAlert(`บันทึกแปลง "${name}" ลงเซิร์ฟเวอร์เรียบร้อย`, { tone: 'success' });
       fetchServerMissions();
-    } else alert('Error: ' + data.message);
+    } else appAlert(data.message, { title: 'บันทึกไม่สำเร็จ', tone: 'error' });
   };
 
   const handleSaveLocal = (name) => {
-    if (!name) return alert('กรุณาตั้งชื่อแปลง');
+    if (!name) return appAlert('กรุณาตั้งชื่อแปลง', { tone: 'warning' });
     downloadTextFile(`${name}.json`, JSON.stringify(planPayload(name), null, 2));
   };
 
@@ -692,12 +702,17 @@ export function PlannerPage({
     if (data.status === 'success') {
       plan.loadPlan(data.data);
       setShowMissionManager(false);
-      alert('โหลดแปลง ' + name + ' เรียบร้อย!');
-    }
+      appAlert(`โหลดแปลง "${name}" เรียบร้อย`, { tone: 'success' });
+    } else appAlert(data.message || 'ไม่ทราบสาเหตุ', { title: 'โหลดแปลงไม่สำเร็จ', tone: 'error' });
   };
 
   const handleDeleteServer = async (name) => {
-    if (!confirm(`คุณต้องการลบแปลง ${name} ใช่หรือไม่?`)) return;
+    const ok = await appConfirm('ไฟล์แปลงบนเซิร์ฟเวอร์จะถูกลบถาวร', {
+      title: `ลบแปลง "${name}"?`,
+      okLabel: 'ลบ',
+      danger: true,
+    });
+    if (!ok) return;
     const data = await api.deleteMission(name);
     if (data.status === 'success') fetchServerMissions();
   };
@@ -710,9 +725,9 @@ export function PlannerPage({
       try {
         plan.loadPlan(JSON.parse(evt.target.result));
         setShowMissionManager(false);
-        alert('โหลดแปลงจากไฟล์เรียบร้อย!');
+        appAlert('โหลดแปลงจากไฟล์เรียบร้อย', { tone: 'success' });
       } catch (err) {
-        alert('รูปแบบไฟล์ไม่ถูกต้อง');
+        appAlert('ไฟล์นี้ไม่ใช่ไฟล์แปลงของระบบ (.json)', { title: 'รูปแบบไฟล์ไม่ถูกต้อง', tone: 'error' });
       }
     };
     reader.readAsText(file);

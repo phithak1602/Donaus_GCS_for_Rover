@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, Check, MapPin, Radio, RefreshCw } from 'lucide-react';
 import * as api from '../lib/api';
+import { appAlert } from '../lib/dialog';
 
 /**
  * คำวินิจฉัยระหว่างหา Survey-In
@@ -172,11 +173,11 @@ export function RtkPage({
         setRtkStatus('connected');
       } else {
         setRtkStatus('disconnected');
-        alert('การเชื่อมต่อ RTK ล้มเหลว: ' + (data.message || JSON.stringify(data.detail || {})));
+        appAlert(data.message || JSON.stringify(data.detail || {}), { title: 'เชื่อมต่อ RTK ไม่สำเร็จ', tone: 'error' });
       }
     } catch (e) {
       setRtkStatus('disconnected');
-      alert('ไม่สามารถเชื่อมต่อ Backend ได้: ' + e.message);
+      appAlert(e.message, { title: 'ติดต่อเซิร์ฟเวอร์ไม่ได้', tone: 'error' });
     } finally {
       setBusy(false);
     }
@@ -186,26 +187,26 @@ export function RtkPage({
     try {
       const data = await api.startSurveyIn(surveyConfig);
       if (data.status === 'success') {
-        alert('ส่งคำสั่ง Survey-In แล้ว กรุณารอเสา Base ตอบกลับ');
+        appAlert('กรุณารอเสา Base ตอบกลับ', { title: 'ส่งคำสั่ง Survey-In แล้ว', tone: 'success' });
         setSurveyStatus('running');
-      } else alert('ล้มเหลว: ' + data.message);
+      } else appAlert(data.message, { title: 'เริ่ม Survey-In ไม่สำเร็จ', tone: 'error' });
     } catch (e) {
-      alert('ไม่สามารถติดต่อ Backend ได้');
+      appAlert(e.message, { title: 'ติดต่อเซิร์ฟเวอร์ไม่ได้', tone: 'error' });
     }
   };
 
   const cancelSurveyIn = async () => {
     const data = await api.cancelSurveyIn();
     if (data.status === 'success') setSurveyStatus('idle');
-    else alert('Error: ' + data.message);
+    else appAlert(data.message, { title: 'ยกเลิก Survey-In ไม่สำเร็จ', tone: 'error' });
   };
 
   const forceUsePosition = async () => {
     const data = await api.setFixedEcef();
     if (data.status === 'success') {
-      alert('บังคับใช้พิกัดปัจจุบัน (Fixed Mode) สำเร็จแล้ว!');
+      appAlert('บังคับใช้พิกัดปัจจุบัน (Fixed Mode) สำเร็จแล้ว', { tone: 'success' });
       setSurveyStatus('idle');
-    } else alert('Error: ' + data.message);
+    } else appAlert(data.message, { title: 'ตั้ง Fixed Mode ไม่สำเร็จ', tone: 'error' });
   };
 
   const revertBase = async () => {
@@ -218,13 +219,13 @@ export function RtkPage({
     const lat = parseFloat(fixedPos.lat);
     const lng = parseFloat(fixedPos.lng);
     const alt = parseFloat(fixedPos.alt);
-    if ([lat, lng, alt].some(Number.isNaN)) return alert('กรุณากรอกพิกัดให้ครบและถูกต้อง');
+    if ([lat, lng, alt].some(Number.isNaN)) return appAlert('กรุณากรอกพิกัดให้ครบและถูกต้อง', { tone: 'warning' });
 
     const data = await api.setFixedLla({ lat, lng, alt, accuracy: 1.0 });
     if (data.status === 'success') {
-      alert(`ตั้งพิกัดคงที่เรียบร้อย\n${lat}, ${lng}, ${alt} ม.`);
+      appAlert(`${lat}, ${lng}, ${alt} ม.`, { title: 'ตั้งพิกัดคงที่เรียบร้อย', tone: 'success' });
       setSurveyStatus('idle');
-    } else alert('Error: ' + data.message);
+    } else appAlert(data.message, { title: 'ตั้งพิกัดคงที่ไม่สำเร็จ', tone: 'error' });
   };
 
   const connected = rtkStatus === 'connected';

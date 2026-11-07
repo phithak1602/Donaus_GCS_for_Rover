@@ -7,6 +7,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Wifi, WifiOff, Radio, Lock, Trash2, ShieldAlert, CheckCircle } from 'lucide-react';
 import * as api from '../../lib/api';
+import { appConfirm } from '../../lib/dialog';
 
 const MODE_INFO = {
   station: { label: 'ต่อเครือข่ายอยู่', color: 'var(--green)', Icon: Wifi },
@@ -88,10 +89,11 @@ export function WifiManager() {
     if (!ssid) return;
     const inHotspot = status?.mode === 'hotspot';
     const warn = inHotspot
-      ? `ตอนนี้คุณกำลังต่อผ่านฮอตสปอตของรถอยู่\n\nเมื่อรถย้ายไปเครือข่าย "${ssid}" ฮอตสปอตจะดับ และมือถือของคุณจะหลุดทันที\n\nถ้าต่อสำเร็จ: เข้าเว็บใหม่ที่ http://${status?.hostname || 'pi-rover'}.local:8000\nถ้าต่อไม่สำเร็จ: รถจะเปิดฮอตสปอต "${status?.hotspotSsid || 'Rover_Setup'}" คืนให้เองภายในไม่กี่สิบวินาที\n\nดำเนินการต่อ?`
-      : `เปลี่ยนเครือข่ายของรถไปเป็น "${ssid}" ใช่หรือไม่?\n\nIP ของรถจะเปลี่ยน หน้าเว็บนี้จะหลุด\nถ้าต่อไม่สำเร็จ รถจะเปิดฮอตสปอตคืนให้อัตโนมัติ`;
+      ? `ตอนนี้คุณกำลังต่อผ่านฮอตสปอตของรถอยู่ เมื่อรถย้ายไปเครือข่าย "${ssid}" ฮอตสปอตจะดับ และมือถือของคุณจะหลุดทันที\n\nถ้าต่อสำเร็จ: เข้าเว็บใหม่ที่ http://${status?.hostname || 'pi-rover'}.local:8000\nถ้าต่อไม่สำเร็จ: รถจะเปิดฮอตสปอต "${status?.hotspotSsid || 'Rover_Setup'}" คืนให้เองภายในไม่กี่สิบวินาที`
+      : 'IP ของรถจะเปลี่ยน หน้าเว็บนี้จะหลุด\nถ้าต่อไม่สำเร็จ รถจะเปิดฮอตสปอตคืนให้อัตโนมัติ';
 
-    if (!window.confirm(warn)) return;
+    const ok = await appConfirm(warn, { title: `ย้ายรถไปเครือข่าย "${ssid}"?`, okLabel: 'เชื่อมต่อ' });
+    if (!ok) return;
 
     setBusyMsg(`กำลังลองเชื่อมต่อ ${ssid}...`);
     setError('');
@@ -121,7 +123,7 @@ export function WifiManager() {
   }, [status, busyMsg]);
 
   const startHotspot = async () => {
-    if (!window.confirm('เปิดฮอตสปอตของรถตอนนี้?\n\nรถจะหลุดจากเครือข่ายปัจจุบัน')) return;
+    if (!(await appConfirm('เปิดฮอตสปอตของรถตอนนี้?\n\nรถจะหลุดจากเครือข่ายปัจจุบัน', { okLabel: 'เปิดฮอตสปอต' }))) return;
     setBusyMsg('กำลังเปิดฮอตสปอต...');
     try {
       const data = await api.startHotspot();
@@ -135,7 +137,12 @@ export function WifiManager() {
   };
 
   const forgetNetwork = async (name) => {
-    if (!window.confirm(`ลบเครือข่าย "${name}" ออกจากความจำของรถ?`)) return;
+    const ok = await appConfirm('รถจะไม่ต่อเครือข่ายนี้เองอีก จนกว่าจะตั้งค่าใหม่', {
+      title: `ลบเครือข่าย "${name}"?`,
+      okLabel: 'ลบ',
+      danger: true,
+    });
+    if (!ok) return;
     const data = await api.forgetWifi(name);
     if (data.status === 'success') {
       setNotice(data.message);

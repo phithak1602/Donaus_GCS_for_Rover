@@ -37,6 +37,9 @@ export const uploadMission = (items, opts = {}) =>
 export const downloadMission = () => req('/api/pixhawk/mission/download');
 export const getDownloadedMission = () => req('/api/pixhawk/mission/waypoints');
 export const cancelMission = () => postJson('/api/pixhawk/mission/cancel');
+// ภารกิจที่อยู่บนบอร์ดจริง (เซิร์ฟเวอร์อ่านเองหลังเชื่อมต่อ / จำจากการอัปโหลดที่สำเร็จ)
+export const getBoardMission = () => req('/api/pixhawk/mission/board');
+export const syncBoardMission = () => postJson('/api/pixhawk/mission/sync');
 /**
  * เพดานจำนวนรายการของบอร์ดที่ต่ออยู่
  *

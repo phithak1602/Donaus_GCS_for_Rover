@@ -76,6 +76,9 @@ class MissionFileRequest(BaseModel):
     generatedWaypoints: list = []
     # จุดจอด [lat, lng] — None คือยังไม่ได้ตั้ง (ใช้ตำแหน่งรถตอนนั้นแทน)
     station: Optional[list] = None
+    # จุดที่ส่งขึ้นบอร์ดจริง [[lat, lng], ...] (หลังลดจุด ไม่นับ HOME) — มีเฉพาะแผนที่เพิ่งอัปโหลด
+    # หน้าสถานะใช้เทียบกับภารกิจที่อ่านจากบอร์ด ถ้าตรงกันจึงแสดงขอบเขตแปลง/สิ่งกีดขวางของแผนนี้
+    uploadedWaypoints: list = []
 
 
 class Waypoint(BaseModel):

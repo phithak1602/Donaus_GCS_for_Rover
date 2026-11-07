@@ -1,7 +1,7 @@
 // ==========================================
 // หน้า "สถานะรถตัดหญ้า" — แผนที่สด + การ์ดข้อมูล
 // ==========================================
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, Polygon, Polyline } from 'react-leaflet';
 import { ChevronDown } from 'lucide-react';
 
@@ -20,6 +20,7 @@ import {
 } from '../components/status/StatusOverlays';
 import StatusColumn from '../components/status/StatusColumn';
 import logoImg from '../assets/logo.png';
+import { appAlert, appConfirm } from '../lib/dialog';
 
 /** แท็บข้อมูลในแผงซ้าย */
 const STATUS_TABS = [
@@ -42,6 +43,13 @@ function polygonArea(poly) {
   }
 }
 
+/** จุดชุดเดียวกันไหม (บอร์ดเก็บพิกัดเป็น degE7 จึงเผื่อเศษปัดไว้นิดหน่อย) */
+function samePoints(a, b) {
+  if (!a?.length || a.length !== b?.length) return false;
+  const TOL = 2e-7;
+  return a.every((p, i) => Math.abs(p[0] - b[i][0]) <= TOL && Math.abs(p[1] - b[i][1]) <= TOL);
+}
+
 export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkConnected = false, onOpenConnection = null }) {
   const [showWaypoints, setShowWaypoints] = useState(true);
   // แท็บที่เปิดอยู่ในแผงข้อมูล (การแสดงผลอย่างเดียว)
@@ -54,17 +62,46 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
   const [refuelTimer, setRefuelTimer] = useState(2400); // 40 นาที
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
-  // ภารกิจที่กำลังใช้งานอยู่จริง (แยกจากแผนที่กำลังวางในหน้า "วางแผนภารกิจ")
-  //
-  // เวอร์ชันเดิมโหลดทับ state ของหน้าวางแผนโดยตรง ทำให้ถ้าผู้ใช้กำลังวาดแปลงอยู่
-  // แล้วสลับมาดูหน้าสถานะ งานที่วาดไว้จะถูกแทนที่ด้วยภารกิจที่อัปโหลดล่าสุดทันที
-  const [active, setActive] = useState({
-    savedPolygon: [], obstacles: [], waypoints: [], stats: { distance: 0, area: 0 },
-  });
+  /*
+   * ภารกิจที่แสดงบนหน้านี้ = ภารกิจที่อยู่บนบอร์ดจริง
+   * ------------------------------------------------
+   * เดิมแสดง "แผนล่าสุดที่หน้าเว็บบันทึกไว้" ตลอด ถ้าแผนนั้นเก่า หรือรถถูกส่งภารกิจจาก
+   * Mission Planner มาแล้ว หน้านี้จะโชว์เส้นทางที่ไม่ใช่ของที่รถจะวิ่งจริง
+   * (วัดกับรถจริง: หน้าสถานะโชว์ 656 จุด 1.09 กม. แต่บนบอร์ดคือ 80 จุด 366 ม. ห่างกัน 1.6 กม.)
+   *
+   *   board  จุดของภารกิจบนบอร์ด — เซิร์ฟเวอร์อ่านเองหลังเชื่อมต่อ และจำจากการอัปโหลดที่สำเร็จ
+   *          telemetry.boardMission.seq เปลี่ยนเมื่อไร ค่อยโหลดรายการจุดใหม่
+   *   plan   แผนล่าสุดที่หน้าเว็บส่งขึ้นรถ (มีขอบเขตแปลง/สิ่งกีดขวาง) — ใช้แสดงขอบเขตแปลง
+   *          เฉพาะเมื่อจุดที่ส่งขึ้นไปตรงกับของบนบอร์ดทุกจุด
+   *
+   * แยกจาก state ของหน้าวางแผนเสมอ (เวอร์ชันแรกโหลดทับแผนที่ผู้ใช้กำลังวาดอยู่)
+   */
+  const bm = telemetry.boardMission || {};
+  const [boardPts, setBoardPts] = useState([]);
+  const [plan, setPlan] = useState({ savedPolygon: [], obstacles: [], uploaded: [] });
+  const [syncAsked, setSyncAsked] = useState(false);
 
   const currentOffset = mapOffset;
 
-  // โหลดแผนที่ใช้งานอยู่จากเซิร์ฟเวอร์เมื่อเข้าหน้านี้
+  useEffect(() => {
+    if (!bm.known) {
+      setBoardPts([]);
+      return undefined;
+    }
+    let cancelled = false;
+    api
+      .getBoardMission()
+      .then((d) => {
+        if (cancelled || d.status !== 'success') return;
+        setBoardPts((d.waypoints || []).map((w) => [w.lat, w.lng]));
+      })
+      .catch((e) => console.error(e));
+    return () => {
+      cancelled = true;
+    };
+  }, [bm.known, bm.seq]);
+
+  // โหลดแผนใหม่ทุกครั้งที่ภารกิจบนบอร์ดเปลี่ยน (หน้าเว็บบันทึกแผนทันทีหลังสั่งอัปโหลด)
   useEffect(() => {
     let cancelled = false;
     api
@@ -72,20 +109,38 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
       .then((data) => {
         if (cancelled || data.status !== 'success') return;
         const d = data.data || {};
-        const wps = d.generatedWaypoints || [];
-        const poly = d.savedPolygon || [];
-        setActive({
-          savedPolygon: poly,
-          obstacles: d.obstacles || [],
-          waypoints: wps,
-          stats: { distance: pathLengthM(wps), area: polygonArea(poly) },
-        });
+        setPlan({ savedPolygon: d.savedPolygon || [], obstacles: d.obstacles || [], uploaded: d.uploadedWaypoints || [] });
       })
       .catch((e) => console.error(e));
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [bm.seq]);
+
+  useEffect(() => {
+    if (bm.syncing || bm.known) setSyncAsked(false);
+  }, [bm.syncing, bm.known]);
+
+  const planMatches = useMemo(() => samePoints(plan.uploaded, boardPts), [plan.uploaded, boardPts]);
+  const missionStats = useMemo(() => ({
+    distance: pathLengthM(boardPts),
+    // ขนาดพื้นที่มีเฉพาะเมื่อรู้ว่าภารกิจบนบอร์ดมาจากแปลงไหน
+    area: planMatches ? polygonArea(plan.savedPolygon) : null,
+  }), [boardPts, planMatches, plan.savedPolygon]);
+
+  const askSync = async () => {
+    setSyncAsked(true);
+    try {
+      const d = await api.syncBoardMission();
+      if (d.status !== 'success') {
+        setSyncAsked(false);
+        appAlert(d.message, { title: 'อ่านภารกิจจากรถไม่ได้', tone: 'error' });
+      }
+    } catch (e) {
+      setSyncAsked(false);
+      appAlert(e.message, { title: 'ติดต่อเซิร์ฟเวอร์ไม่ได้', tone: 'error' });
+    }
+  };
 
   // จับเวลาอัตโนมัติเมื่อรถอยู่ในโหมด AUTO และ ARMED
   useEffect(() => {
@@ -95,7 +150,8 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
   useEffect(() => {
     if (!isTimerRunning) return undefined;
     if (refuelTimer === 0) {
-      alert('แจ้งเตือน: ถึงเวลาเติมน้ำมันแล้ว! (ครบ 40 นาที)');
+      // กล่องของเว็บไม่หยุดหน้าจอ (alert ของเบราว์เซอร์เดิมแช่ทั้งหน้า telemetry หยุดอัปเดตด้วย)
+      appAlert('ครบ 40 นาทีแล้ว หยุดรถเติมน้ำมันก่อนทำงานต่อ', { title: 'ถึงเวลาเติมน้ำมัน', tone: 'warning' });
       setRefuelTimer(2400);
       return undefined;
     }
@@ -104,12 +160,17 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
   }, [isTimerRunning, refuelTimer]);
 
   const handleResetStats = async () => {
-    if (!window.confirm('คุณต้องการรีเซ็ตรอบการบำรุงรักษา (ระยะทางและเวลาทำงาน) กลับเป็น 0 ใช่หรือไม่?')) return;
+    const ok = await appConfirm('ระยะทางและเวลาทำงานสะสมจะกลับเป็น 0', {
+      title: 'รีเซ็ตรอบการบำรุงรักษา?',
+      okLabel: 'รีเซ็ต',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.resetStats();
-      alert('รีเซ็ตข้อมูลการบำรุงรักษาเรียบร้อยแล้ว!');
+      appAlert('รีเซ็ตข้อมูลการบำรุงรักษาเรียบร้อยแล้ว', { tone: 'success' });
     } catch (e) {
-      alert('ไม่สามารถรีเซ็ตได้: ' + e.message);
+      appAlert(e.message, { title: 'รีเซ็ตไม่สำเร็จ', tone: 'error' });
     }
   };
 
@@ -118,8 +179,17 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
   const subtitle = pixhawkConnected
     ? `เชื่อมต่อแล้ว · อัปเดตล่าสุด ${Number.isFinite(age) ? (age < 2 ? 'เมื่อสักครู่' : `${age.toFixed(0)} วิ.ที่แล้ว`) : '—'}`
     : 'ยังไม่ได้เชื่อมต่อบอร์ด · อัปเดตล่าสุด —';
-  // ข้อมูลภารกิจแสดงเฉพาะตอนต่อบอร์ดอยู่และมีภารกิจที่ส่งเข้ารถแล้ว นอกนั้นแสดง "-"
-  const hasMission = pixhawkConnected && active.waypoints.length > 0;
+  // ข้อมูลภารกิจแสดงเฉพาะตอนต่อบอร์ดอยู่และรู้แน่ว่าบนบอร์ดมีภารกิจ นอกนั้นแสดง "-"
+  const hasMission = pixhawkConnected && !!bm.known && boardPts.length > 0;
+  const showPlanShapes = hasMission && planMatches;
+
+  /** บรรทัดบอกที่มาของข้อมูลภารกิจ ใต้กล่องข้อมูล */
+  let missionNote = null;
+  if (!pixhawkConnected) missionNote = 'ต่อบอร์ดแล้วระบบจะอ่านภารกิจในรถให้เอง';
+  else if (bm.syncing || syncAsked) missionNote = 'กำลังอ่านภารกิจจากรถ...';
+  else if (!bm.known) missionNote = `ยังไม่ทราบภารกิจในรถ${bm.error ? ` — ${bm.error}` : ''}`;
+  else if (boardPts.length === 0) missionNote = 'ยังไม่มีภารกิจที่ใช้งานอยู่ในรถ';
+  else if (!planMatches) missionNote = 'ภารกิจในรถไม่ได้มาจากแผนล่าสุดบนเว็บนี้ จึงไม่มีขอบเขตแปลงให้แสดง';
 
   return (
     <div className="donaus-content status-page">
@@ -146,11 +216,12 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
 
           {showWaypoints && (
             <>
-              <MissionPath waypoints={active.waypoints} currentOffset={currentOffset} color="var(--map-green)" markerLimit={200} />
-              {active.savedPolygon.length > 0 && (
-                <Polygon positions={applyOffset(active.savedPolygon, currentOffset)} color="var(--map-green)" fillOpacity={0.1} weight={3} interactive={false} />
+              {/* เส้นทาง = ภารกิจบนบอร์ดจริง · ขอบเขตแปลง/สิ่งกีดขวางเฉพาะเมื่อเป็นแผนเดียวกัน */}
+              <MissionPath waypoints={hasMission ? boardPts : []} currentOffset={currentOffset} color="var(--map-green)" markerLimit={200} />
+              {showPlanShapes && plan.savedPolygon.length > 0 && (
+                <Polygon positions={applyOffset(plan.savedPolygon, currentOffset)} color="var(--map-green)" fillOpacity={0.1} weight={3} interactive={false} />
               )}
-              {active.obstacles.map((obs, idx) => (
+              {showPlanShapes && plan.obstacles.map((obs, idx) => (
                 <Polygon
                   key={`status-obs-${idx}`}
                   positions={applyOffset(obs, currentOffset)}
@@ -235,14 +306,17 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
         <div className="status-scroll" ref={tabScrollRef}>
           <div id="status-pane-mission" role="tabpanel" aria-labelledby="status-tab-mission" hidden={statusTab !== 'mission'}>
             <ActiveMissionCard
-              waypointCount={active.waypoints.length}
-              missionStats={active.stats}
-              points={active.waypoints}
+              waypointCount={boardPts.length}
+              missionStats={missionStats}
+              points={boardPts}
               board={board}
               empty={!hasMission}
             />
-            {active.waypoints.length === 0 && (
-              <p className="ios-note">ยังไม่มีภารกิจที่ใช้งานอยู่ในรถ</p>
+            {missionNote && <p className="ios-note status-mission-note">{missionNote}</p>}
+            {pixhawkConnected && !bm.known && !bm.syncing && !syncAsked && (
+              <button type="button" className="btn btn-tint btn-block status-sync-btn" onClick={askSync}>
+                อ่านภารกิจจากรถ
+              </button>
             )}
             <div className="ios-group status-path-switch">
               <ShowPathSwitch showWaypoints={showWaypoints} setShowWaypoints={setShowWaypoints} />

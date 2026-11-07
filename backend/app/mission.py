@@ -238,17 +238,20 @@ async def _run_guarded(op, body):
     except MissionCancelled:
         print(f"[Mission] {op} ถูกยกเลิก")
         _send_cancel_ack()
-        add_alert(
-            "ยกเลิกการอัปโหลดภารกิจแล้ว" if op == "upload" else "ยกเลิกการดาวน์โหลดภารกิจแล้ว", 3
-        )
+        # sync = อ่านภารกิจเงียบ ๆ หลังเชื่อมต่อ ถูกงานที่ผู้ใช้สั่งแซงได้ ไม่ต้องแจ้ง
+        if op != "sync":
+            add_alert(
+                "ยกเลิกการอัปโหลดภารกิจแล้ว" if op == "upload" else "ยกเลิกการดาวน์โหลดภารกิจแล้ว", 3
+            )
         if op == "upload":
             add_alert("คำเตือน: ภารกิจในรถอาจไม่สมบูรณ์ กรุณาอัปโหลดใหม่หรือดึงมาตรวจสอบ", 3)
 
     except MissionDisconnected:
         print(f"[Mission] {op} หยุดเพราะบอร์ดหลุด")
-        add_alert(
-            f"{'อัปโหลด' if op == 'upload' else 'ดาวน์โหลด'}หยุดกลางคัน: บอร์ดหลุดการเชื่อมต่อ", 2
-        )
+        if op != "sync":
+            add_alert(
+                f"{'อัปโหลด' if op == 'upload' else 'ดาวน์โหลด'}หยุดกลางคัน: บอร์ดหลุดการเชื่อมต่อ", 2
+            )
 
     except asyncio.CancelledError:
         print(f"[Mission] {op} ถูกยกเลิกแบบบังคับ")
@@ -258,7 +261,11 @@ async def _run_guarded(op, body):
     except Exception as e:
         print(f"[Mission] {op} ผิดพลาด: {e}")
         traceback.print_exc()
-        add_alert(f"{'อัปโหลด' if op == 'upload' else 'ดาวน์โหลด'}ผิดพลาด: {e}", 2)
+        if op == "sync":
+            state.forget_board_mission(error=str(e))
+            add_alert(f"อ่านภารกิจจากรถไม่สำเร็จ: {e}", 4)
+        else:
+            add_alert(f"{'อัปโหลด' if op == 'upload' else 'ดาวน์โหลด'}ผิดพลาด: {e}", 2)
 
     finally:
         # ล้างสถานะเสมอ ไม่งั้นกล่องความคืบหน้าจะค้างบังหน้าจอ
@@ -266,6 +273,8 @@ async def _run_guarded(op, body):
         if not (telemetry_data.get("missionProgress") or {}).get("failed"):
             _clear_progress()
         state.upload_items = []
+        if op == "sync" and (telemetry_data.get("boardMission") or {}).get("syncing"):
+            state.mark_board_syncing(False)
         _resume_streams()
         # ปล่อยช่องงานเฉพาะเมื่อยังเป็นงานล่าสุดจริง ๆ
         if epoch == state.mission_epoch:
@@ -510,6 +519,8 @@ async def _upload_body(items, wp_radius, epoch):
 
     state.upload_items = items
     count = len(items)
+    # ตั้งแต่นี้ภารกิจเดิมบนบอร์ดถูกล้าง/เขียนทับ — ถ้าไม่จบด้วยความสำเร็จ จะไม่รู้ว่าบนบอร์ดเหลืออะไร
+    state.forget_board_mission()
 
     state.mission_events["ack"] = None
     state.mission_events["requests"].clear()
@@ -767,6 +778,7 @@ async def _upload_body(items, wp_radius, epoch):
         if len(state.mission_events["requests"]) >= count:
             state.active_mission_items = [{"lat": it.lat, "lng": it.lng} for it in items]
             telemetry_data["totalWaypoints"] = max(0, count - 1)
+            state.set_board_mission(items, "upload")
             add_alert("อัปโหลดภารกิจสำเร็จ! (แม้ว่า ACK ตัวสุดท้ายจะหายไป)", 4)
         else:
             msg = f"ค้างอยู่ที่จุด {len(state.mission_events['requests'])}/{count}"
@@ -793,6 +805,7 @@ async def _upload_body(items, wp_radius, epoch):
     telemetry_data["totalWaypoints"] = max(0, count - 1)
     # จำไว้ว่าตอนนี้ในรถมีภารกิจอะไร ใช้คำนวณระยะถึงจุดถัดไปและ ETA
     state.active_mission_items = [{"lat": it.lat, "lng": it.lng} for it in items]
+    state.set_board_mission(items, "upload")
 
     # ---- เซ็ต WP_RADIUS เฉพาะเมื่อผู้ใช้สั่ง (Mission Planner เขียนค่าเดิมกลับ) ----
     if wp_radius is not None:
@@ -818,14 +831,48 @@ async def start_download():
     return await _start("download", body)
 
 
-async def _download_body(epoch):
+SYNC_DELAY_S = 1.5   # รอให้ลิงก์ตั้งตัวหลังเชื่อมต่อก่อน (ช่วงนั้นหน้าเว็บขอพารามิเตอร์อยู่)
+
+
+async def start_sync(delay=SYNC_DELAY_S):
+    """อ่านภารกิจที่อยู่บนบอร์ดเงียบ ๆ หลังเชื่อมต่อ (เหมือน Mission Planner)
+
+    หน้าสถานะต้องแสดงภารกิจที่อยู่ในรถจริง ไม่ใช่แผนล่าสุดที่หน้าเว็บบันทึกไว้
+    (ซึ่งอาจเก่า หรือรถถูกส่งภารกิจจาก Mission Planner มาแล้ว)
+
+    ต่างจากการกด "ดึงจากรถ" ตรงที่
+      * ไม่หยุด telemetry — ตำแหน่งรถบนแผนที่ต้องขยับต่อทันทีหลังเชื่อมต่อ
+      * ไม่ขึ้นหน้าต่างความคืบหน้าบังจอ และไม่แจ้งเตือนรก ๆ
+      * ไม่แย่งงานที่ผู้ใช้สั่ง: ถ้ามีงานภารกิจอยู่แล้วก็ไม่ทำ และงานที่ผู้ใช้สั่งทีหลังแซงได้
+    """
+    # ขึ้น "กำลังอ่าน" ตั้งแต่ตอนนี้ ไม่งั้นช่วงรอหน้าเว็บจะโชว์ "ยังไม่ทราบ" พร้อมปุ่มวูบหนึ่ง
+    state.mark_board_syncing(True)
+    if delay:
+        await asyncio.sleep(delay)
+    if state.vehicle is None or is_busy():
+        # มีงานที่ผู้ใช้สั่งอยู่แล้ว (หรือหลุดไปแล้ว) — งานนั้นจะบอกเองว่าบนบอร์ดมีอะไร
+        if (telemetry_data.get("boardMission") or {}).get("syncing"):
+            state.mark_board_syncing(False)
+        return None
+
+    async def body(epoch):
+        await _download_body(epoch, quiet=True)
+
+    return await _start("sync", body)
+
+
+async def _download_body(epoch, quiet=False):
     if state.vehicle is None:
-        add_alert("ดาวน์โหลดไม่ได้: ยังไม่ได้เชื่อมต่อบอร์ด", 2)
+        if not quiet:
+            add_alert("ดาวน์โหลดไม่ได้: ยังไม่ได้เชื่อมต่อบอร์ด", 2)
         return
 
     state.mission_events["count"] = None
     state.mission_events["items"].clear()
-    telemetry_data["missionProgress"] = {"type": "download", "current": 0, "total": 0}
+    if quiet:
+        state.mark_board_syncing(True)
+    else:
+        telemetry_data["missionProgress"] = {"type": "download", "current": 0, "total": 0}
 
     """
     ต้องเคลียร์ลิงก์แบบเดียวกับตอนอัปโหลด
@@ -834,8 +881,9 @@ async def _download_body(epoch):
     อัปโหลดเสียอีก เพราะต้องขอทีละจุดแล้วรอคำตอบ (อัปโหลดบอร์ดเป็นฝ่ายขอ
     จึงไหลต่อเนื่องได้)  ผลคือดาวน์โหลดช้าและล้มบ่อยกว่ามาก
     """
-    rtk.pause_rtcm()
-    await _mav_send(lambda v: mavlink_link.pause_streams())
+    if not quiet:
+        rtk.pause_rtcm()
+        await _mav_send(lambda v: mavlink_link.pause_streams())
 
     """
     เผื่อเวลาเฉพาะตอนที่เพิ่งอัปโหลดจบ
@@ -869,8 +917,12 @@ async def _download_body(epoch):
 
     if not got_count:
         msg = "ไม่ได้รับการตอบรับจากบอร์ด — สัญญาณขาขึ้นอาจไม่ถึงตัวรถ"
-        add_alert(f"ดาวน์โหลดล้มเหลว: {msg}", 2)
-        _fail_progress(msg)
+        if quiet:
+            state.forget_board_mission(error=msg)
+            add_alert(f"อ่านภารกิจจากรถไม่สำเร็จ: {msg}", 4)
+        else:
+            add_alert(f"ดาวน์โหลดล้มเหลว: {msg}", 2)
+            _fail_progress(msg)
         return
 
     count = state.mission_events["count"]
@@ -878,10 +930,12 @@ async def _download_body(epoch):
         state.downloaded_items = []
         state.active_mission_items = []
         telemetry_data["totalWaypoints"] = 0
-        add_alert("ไม่มีภารกิจในตัวรถ", 4)
+        state.set_board_mission([], "sync" if quiet else "download")
+        add_alert("ในรถยังไม่มีภารกิจ" if quiet else "ไม่มีภารกิจในตัวรถ", 6 if quiet else 4)
         return
 
-    telemetry_data["missionProgress"] = {"type": "download", "current": 0, "total": max(0, count - 1)}
+    if not quiet:
+        telemetry_data["missionProgress"] = {"type": "download", "current": 0, "total": max(0, count - 1)}
 
     items = []
     for seq in range(count):
@@ -911,12 +965,17 @@ async def _download_body(epoch):
 
         if not received:
             msg = f"ไม่ได้รับข้อมูลจุดที่ {seq} หลังลองซ้ำ 6 ครั้ง"
-            add_alert(f"ดาวน์โหลดล้มเหลว: {msg}", 2)
-            _fail_progress(msg)
+            if quiet:
+                state.forget_board_mission(error=msg)
+                add_alert(f"อ่านภารกิจจากรถไม่สำเร็จ: {msg}", 4)
+            else:
+                add_alert(f"ดาวน์โหลดล้มเหลว: {msg}", 2)
+                _fail_progress(msg)
             return
 
         m = state.mission_events["items"][seq]
-        telemetry_data["missionProgress"]["current"] = seq
+        if not quiet:
+            telemetry_data["missionProgress"]["current"] = seq
 
         # MISSION_ITEM_INT เก็บพิกัดเป็น degE7, MISSION_ITEM เก็บเป็น float องศา
         scale = 1e-7 if m.get_type() == "MISSION_ITEM_INT" else 1.0
@@ -946,7 +1005,11 @@ async def _download_body(epoch):
     state.downloaded_items = items
     state.active_mission_items = [{"lat": it.lat, "lng": it.lng} for it in items]
     telemetry_data["totalWaypoints"] = max(0, len(items) - 1)
-    add_alert(f"ดาวน์โหลดสำเร็จ! ({max(0, len(items) - 1)} จุด)", 4)
+    state.set_board_mission(items, "sync" if quiet else "download")
+    if quiet:
+        add_alert(f"อ่านภารกิจจากรถแล้ว ({max(0, len(items) - 1)} จุด)", 6)
+    else:
+        add_alert(f"ดาวน์โหลดสำเร็จ! ({max(0, len(items) - 1)} จุด)", 4)
 
 
 # ---------------------------------------------------------------------------

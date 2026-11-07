@@ -34,6 +34,7 @@ import {
   ConnectingModal, ErrorBoundary, MissionProgressModal, Toasts,
 } from './components/common/Feedback';
 import ConnectionModal from './components/modals/ConnectionModal';
+import DialogHost from './components/common/DialogHost';
 
 import PlannerPage from './pages/PlannerPage';
 import TrailerPlannerPage from './pages/TrailerPlannerPage';
@@ -160,6 +161,9 @@ function App() {
   const [availablePorts, setAvailablePorts] = useState([]);
   // ระหว่างเชื่อมต่อ/ตัดการเชื่อมต่อ เก็บข้อมูลไว้โชว์หน้าต่างความคืบหน้า
   const [connecting, setConnecting] = useState(null);
+  // เหตุผลที่เชื่อมต่อ/ตัดการเชื่อมต่อไม่สำเร็จ — โชว์ในหน้าต่างเชื่อมต่อ
+  // (เดิมทิ้งคำตอบของเซิร์ฟเวอร์ไป ผู้ใช้เห็นแค่ "ออฟไลน์" โดยไม่รู้ว่าเพราะอะไร)
+  const [connectError, setConnectError] = useState('');
 
   const fetchPorts = useCallback(async () => {
     try {
@@ -178,21 +182,31 @@ function App() {
   useEffect(() => { if (showConnectionModal) fetchPorts(); }, [showConnectionModal, fetchPorts]);
 
   const togglePixhawkConnection = useCallback(async () => {
+    setConnectError('');
     if (tel.pixhawkConnected) {
       setConnecting({ mode: 'disconnect' });
-      try { await api.disconnectPixhawk(); } catch (e) { console.error(e); }
+      let res;
+      try { res = await api.disconnectPixhawk(); } catch (e) { res = { status: 'error', message: `ติดต่อเซิร์ฟเวอร์ไม่ได้: ${e.message}` }; }
       setConnecting(null);
+      if (res?.status === 'success') setShowConnectionModal(false);
+      else setConnectError(res?.message || 'ตัดการเชื่อมต่อไม่สำเร็จ');
       return;
     }
-    if (!comPort) return;
+    if (!comPort) {
+      setConnectError('ยังไม่ได้เลือกพอร์ต — เสียบวิทยุหรือสาย USB ของบอร์ดแล้วกดปุ่มค้นหาพอร์ต');
+      return;
+    }
     setConnecting({ mode: 'connect', port: comPort, baud: baudRate });
-    try { await api.connectPixhawk(comPort, baudRate); } catch (e) { console.error(e); }
+    let res;
+    try { res = await api.connectPixhawk(comPort, baudRate); } catch (e) { res = { status: 'error', message: `ติดต่อเซิร์ฟเวอร์ไม่ได้: ${e.message}` }; }
     setConnecting(null);
-    setShowConnectionModal(false);
+    // สำเร็จค่อยปิดหน้าต่าง ไม่สำเร็จให้ค้างไว้พร้อมเหตุผล จะได้เปลี่ยนพอร์ต/baud แล้วลองใหม่ได้ทันที
+    if (res?.status === 'success') setShowConnectionModal(false);
+    else setConnectError(res?.message || 'เชื่อมต่อไม่สำเร็จ (ไม่ทราบสาเหตุ)');
   }, [tel.pixhawkConnected, comPort, baudRate]);
 
   const activePage = PAGES.find((p) => p.id === currentPage) || PAGES[0];
-  const openConnection = useCallback(() => setShowConnectionModal(true), []);
+  const openConnection = useCallback(() => { setConnectError(''); setShowConnectionModal(true); }, []);
 
   return (
     <div className="donaus-app">
@@ -284,7 +298,7 @@ function App() {
         )}
 
         {currentPage === 'settings' && (
-          <SettingsPage systemMessages={tel.systemMessages} pixhawkConnected={tel.pixhawkConnected} />
+          <SettingsPage systemMessages={tel.systemMessages} pixhawkConnected={tel.pixhawkConnected} telemetry={tel.telemetry} />
         )}
       </main>
 
@@ -315,6 +329,8 @@ function App() {
         setBaudRate={setBaudRate}
         availablePorts={availablePorts}
         onRefreshPorts={fetchPorts}
+        error={connectError}
+        onClearError={() => setConnectError('')}
       />
 
       <ConnectingModal info={connecting} />
@@ -322,6 +338,9 @@ function App() {
       <Toasts messages={tel.systemMessages} />
 
       <MissionProgressModal progress={tel.telemetry?.missionProgress} onCancel={() => api.cancelMission()} />
+
+      {/* กล่องข้อความของเว็บ (appAlert / appConfirm) — ต้องอยู่บนสุดของทุกอย่าง */}
+      <DialogHost />
     </div>
   );
 }

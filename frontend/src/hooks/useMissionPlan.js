@@ -12,6 +12,7 @@ import {
 import { buildMissionItems } from '../lib/missionFormat';
 import { pathLengthM, bearingDeg, angleDiff } from '../lib/geo';
 import { MP_DEFAULTS } from '../config';
+import { appAlert } from '../lib/dialog';
 
 /** คำนวณพื้นที่ของ polygon (ตร.ม.) */
 function polygonArea(poly) {
@@ -399,9 +400,9 @@ export function useMissionPlan(options = {}) {
         // เดิมไม่ได้เก็บไว้ แผงคำเตือนในหน้าวางแผนจึงว่างตลอดทั้งที่มีของจะบอก
         setGenerateWarnings(result.warnings || []);
         if (result.truncated) {
-          alert(
-            'จำนวนจุดมีมากเกินไป (30,000 จุด) ระบบตัดจบการคำนวณเพื่อป้องกันเบราว์เซอร์ค้าง\n' +
-              'กรุณาเพิ่ม "ระยะห่างเส้น" ให้มากขึ้น'
+          appAlert(
+            'ระบบหยุดคำนวณที่ 30,000 จุดเพื่อป้องกันเบราว์เซอร์ค้าง\nกรุณาเพิ่ม "ระยะห่างเส้น" ให้มากขึ้นแล้วคำนวณใหม่',
+            { title: 'จำนวนจุดมากเกินไป', tone: 'warning' },
           );
         }
       } finally {
