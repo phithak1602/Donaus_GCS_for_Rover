@@ -209,9 +209,11 @@ export function PlannerPage({
     const [expanded, , collapsed] = d.stops;
     const stops = d.stops;
     const cur = d.startTop + (e.clientY - d.startY);
-    let target = stops.reduce((a, b) => (Math.abs(b - cur) < Math.abs(a - cur) ? b : a));
+    // คาดว่าแผงจะไหลต่อไปถึงไหนจากความเร็วตอนปล่อย แล้วเลือกจุดพักที่ใกล้ที่สุด
+    const aim = cur + Math.max(-3, Math.min(3, d.v)) * 200;
+    let target = stops.reduce((a, b) => (Math.abs(b - aim) < Math.abs(a - aim) ? b : a));
     // ปัดเร็ว ๆ ให้ไปจุดพักถัดไปตามทิศที่ปัด
-    if (Math.abs(d.v) > 0.5) {
+    if (Math.abs(d.v) > 1) {
       target = d.v > 0 ? (stops.find((s) => s > cur + 1) ?? collapsed) : ([...stops].reverse().find((s) => s < cur - 1) ?? expanded);
     }
     setSheetTop(page, target);

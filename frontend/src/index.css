@@ -1866,8 +1866,19 @@ textarea.ios-input.is-compact { height: auto; }
 
 /* ---------- มือถือ (< 768px): แผนที่ด้านบน + bottom sheet ---------- */
 @media (max-width: 767px) {
-  .status-page { --status-map-h: clamp(220px, 40dvh, 360px); }
-  .status-map { bottom: auto; height: var(--status-map-h); }
+  /*
+   * ขอบบนของแผง = --sheet-top (JS ตั้งตอนลาก/ย่อ) ถ้ายังไม่เคยลากใช้ค่ากลาง
+   * แผนที่สูงถึงใต้ขอบแผง 22px เสมอ ปุ่มบนแผนที่จึงลอยเหนือขอบแผงพอดีทุกระดับ
+   */
+  .status-page {
+    --status-map-h: clamp(220px, 40dvh, 360px);
+    --sheet-y: min(var(--sheet-top, calc(var(--status-map-h) - 22px)), calc(100% - 60px));
+  }
+  .status-map { bottom: auto; height: calc(var(--sheet-y) + 22px); }
+  /* เลื่อนนุ่มเฉพาะตอนดีดเข้าจุดพัก (JS ใส่คลาสให้ชั่วคราว) */
+  .status-page.is-sheet-anim .status-map,
+  .status-page.is-sheet-anim .status-panel { transition: height 0.25s ease, top 0.25s ease; }
+  .status-page.is-sheet-dragging { user-select: none; -webkit-user-select: none; }
 
   .status-phone-top {
     position: absolute;
@@ -1894,7 +1905,7 @@ textarea.ios-input.is-compact { height: auto; }
 
   .status-panel {
     --tile: var(--sheet-tile);
-    top: calc(var(--status-map-h) - 22px);
+    top: var(--sheet-y);
     bottom: 0;
     left: 0;
     right: 0;
@@ -1905,21 +1916,27 @@ textarea.ios-input.is-compact { height: auto; }
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .status-panel.is-collapsed { top: auto; }
+  /* ย่อแล้ว JS ตั้ง --sheet-top ให้พอดีหัวแผง + แถบสรุป */
+  .status-panel.is-collapsed { top: var(--sheet-y); bottom: 0; }
+  /* ขีดจับกับหัวแผงเป็นที่จับลาก — ห้ามให้เบราว์เซอร์เอานิ้วไปเลื่อนหน้า */
   .status-grabber {
     display: flex;
     justify-content: center;
     align-items: center;
     flex: none;
     width: 100%;
-    height: 16px;
+    height: 18px;
     padding: 0;
     border: 0;
     background: transparent;
-    cursor: pointer;
+    cursor: grab;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
   }
+  .status-grabber:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
+  .status-page.is-sheet-dragging .status-grabber { cursor: grabbing; }
   .status-grabber > span { width: 36px; height: 5px; border-radius: 3px; background: var(--grabber); }
-  .status-panel-head { padding: 4px 16px 10px; }
+  .status-panel-head { padding: 4px 16px 10px; touch-action: none; }
   .status-panel-sub { display: none; }
   .status-panel-toggle { display: none; }
   .status-panel-summary { padding: 0 16px 14px; }
