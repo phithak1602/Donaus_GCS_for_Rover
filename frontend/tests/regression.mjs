@@ -105,12 +105,12 @@ console.log('===================================================================
 // ------------------------------------------------------------------ 1
 console.log('[1] รูปแบบไฟล์ Mission Planner');
 {
-  const src = fs.readFileSync(path.join(ROOT, 'ex_wayoint_v2.waypoints'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'frontend', 'tests', 'fixtures', 'ex_wayoint_v2.waypoints'), 'utf8');
   const items = readWaypointsFile(src);
   const out = writeWaypointsFile(items);
   T('.waypoints เขียนกลับได้ตรงทุกตัวอักษร', src.replace(/\r\n/g, '\n').trimEnd() === out.trimEnd());
 
-  const mSrc = fs.readFileSync(path.join(ROOT, 'ex_wayoint.mission'), 'utf8').replace(/\r\n/g, '\n').trimEnd();
+  const mSrc = fs.readFileSync(path.join(ROOT, 'frontend', 'tests', 'fixtures', 'ex_wayoint.mission'), 'utf8').replace(/\r\n/g, '\n').trimEnd();
   const mOut = writeMissionFile(readMissionFile(mSrc)).trimEnd();
   const A = mSrc.split('\n');
   const B = mOut.split('\n');
