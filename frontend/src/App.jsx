@@ -40,6 +40,7 @@ import TrailerPlannerPage from './pages/TrailerPlannerPage';
 import StatusPage from './pages/StatusPage';
 import RtkPage from './pages/RtkPage';
 import SettingsPage from './pages/SettingsPage';
+import logoImg from './assets/logo.png';
 
 /**
  * เมนูหลัก 5 หน้า — id ต้องคงเดิม (เป็นปลายทางของทุกปุ่มและของ ?wifi=setup)
@@ -197,8 +198,8 @@ function App() {
     <div className="donaus-app">
       {/* แถบบน — จอ ≥ 768px: โลโก้ · เมนู 5 หน้าแบบ segmented · ปุ่มสถานะการเชื่อมต่อ */}
       <header className="app-bar">
-        <div className="app-logo" aria-label="donaus">
-          <span>don</span><span className="app-logo-a">a</span><span>us</span>
+        <div className="app-logo">
+          <img className="app-logo-img" src={logoImg} alt="donaus" />
         </div>
         <nav className="app-nav" aria-label="เมนูหลัก">
           <div className="app-nav-seg">

@@ -16,9 +16,10 @@ import { MissionPath, RoverMarker, SatelliteTiles } from '../components/map/laye
 import {
   ActiveMissionCard, ArmModeCards, ArmModeSummary, GpsCards, GpsSummary,
   LinkHealthBar, LinkHealthDot,
-  MaintenanceCard, MapLayersButton, MissionProgressBar, RefuelTimerCard, ShowPathSwitch,
+  MaintenanceCard, MissionProgressBar, RefuelTimerCard, ShowPathSwitch,
 } from '../components/status/StatusOverlays';
 import StatusColumn from '../components/status/StatusColumn';
+import logoImg from '../assets/logo.png';
 
 /** แท็บข้อมูลในแผงซ้าย */
 const STATUS_TABS = [
@@ -117,6 +118,8 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
   const subtitle = pixhawkConnected
     ? `เชื่อมต่อแล้ว · อัปเดตล่าสุด ${Number.isFinite(age) ? (age < 2 ? 'เมื่อสักครู่' : `${age.toFixed(0)} วิ.ที่แล้ว`) : '—'}`
     : 'ยังไม่ได้เชื่อมต่อบอร์ด · อัปเดตล่าสุด —';
+  // ข้อมูลภารกิจแสดงเฉพาะตอนต่อบอร์ดอยู่และมีภารกิจที่ส่งเข้ารถแล้ว นอกนั้นแสดง "-"
+  const hasMission = pixhawkConnected && active.waypoints.length > 0;
 
   return (
     <div className="donaus-content status-page">
@@ -174,8 +177,8 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
 
       {/* มือถือ: โลโก้กับปุ่มสถานะการเชื่อมต่อลอยบนแผนที่ (แถบบนซ่อนอยู่) */}
       <div className="status-phone-top">
-        <div className="logo-pill glass" aria-label="donaus">
-          <span>don</span><span className="app-logo-a">a</span><span>us</span>
+        <div className="logo-pill glass">
+          <img className="logo-pill-img" src={logoImg} alt="donaus" />
         </div>
         {onOpenConnection && (
           <button
@@ -208,6 +211,7 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
           {/* ต้องอยู่บนสุด — เป็นเรื่องที่ต้องรู้ก่อนดูอย่างอื่นทั้งหมด */}
           <LinkHealthBar telemetry={telemetry} />
           <ArmModeCards telemetry={telemetry} />
+          <MissionProgressBar telemetry={telemetry} empty={!pixhawkConnected} />
 
           <div className="seg status-tabs" role="tablist" aria-label="หมวดข้อมูล">
             {STATUS_TABS.map((t) => (
@@ -235,11 +239,10 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
               missionStats={active.stats}
               points={active.waypoints}
               board={board}
+              empty={!hasMission}
             />
             {active.waypoints.length === 0 && (
-              <div className="ios-group">
-                <div className="ios-row t-label2">ยังไม่มีภารกิจที่ใช้งานอยู่ในรถ</div>
-              </div>
+              <p className="ios-note">ยังไม่มีภารกิจที่ใช้งานอยู่ในรถ</p>
             )}
             <div className="ios-group status-path-switch">
               <ShowPathSwitch showWaypoints={showWaypoints} setShowWaypoints={setShowWaypoints} />
@@ -262,10 +265,6 @@ export function StatusPage({ telemetry, pathHistory, mapOffset, board, pixhawkCo
           </div>
         </div>
       </StatusColumn>
-
-      <MissionProgressBar telemetry={telemetry} />
-
-      <MapLayersButton showWaypoints={showWaypoints} setShowWaypoints={setShowWaypoints} />
     </div>
   );
 }

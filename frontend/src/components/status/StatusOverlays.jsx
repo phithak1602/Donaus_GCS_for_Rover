@@ -7,7 +7,7 @@
 //   · แท็บ ภารกิจ / GPS / ดูแลรักษา
 //   · แถบ Waypoint / ระยะที่เหลือ / ETA ลอยล่างแผนที่
 import React from 'react';
-import { AlertTriangle, Layers, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 import { estimateMissionTime, formatApprox, formatDuration } from '../../lib/missionTime';
 
@@ -319,7 +319,7 @@ export function GpsCards({ telemetry }) {
   );
 }
 
-/** สวิตช์ "แสดงเส้นทางบนแผนที่" — ใช้ทั้งในแท็บภารกิจและในเมนูชั้นแผนที่ */
+/** สวิตช์ "แสดงเส้นทางบนแผนที่" (แท็บภารกิจ) */
 export function ShowPathSwitch({ showWaypoints, setShowWaypoints, id = 'show-path' }) {
   return (
     <div className="ios-row is-tall">
@@ -336,53 +336,44 @@ export function ShowPathSwitch({ showWaypoints, setShowWaypoints, id = 'show-pat
   );
 }
 
-/**
- * ปุ่ม "ชั้นแผนที่" มุมขวาบน — เปิดเมนูเลือกสิ่งที่วาดทับบนแผนที่
- * ตอนนี้มีชั้นเดียวคือเส้นทางของภารกิจ (ค่าเดียวกับสวิตช์ในแท็บภารกิจ)
- */
-export function MapLayersButton({ showWaypoints, setShowWaypoints }) {
-  const [open, setOpen] = React.useState(false);
-  const ref = React.useRef(null);
+/** ค่าที่ยังไม่มีข้อมูล (ยังไม่ได้เชื่อมต่อบอร์ด หรือยังไม่มีภารกิจในรถ) */
+const NO_DATA = '-';
 
-  React.useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('touchstart', close);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('touchstart', close);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
-
-  return (
-    <div className="map-layers" ref={ref}>
-      <button
-        type="button"
-        className="map-fab glass"
-        aria-label="ชั้นแผนที่"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <Layers size={20} />
-      </button>
-      {open && (
-        <div className="map-layers-pop glass" role="dialog" aria-label="ชั้นแผนที่">
-          <div className="map-layers-title">ชั้นแผนที่</div>
-          <div className="ios-group">
-            <ShowPathSwitch showWaypoints={showWaypoints} setShowWaypoints={setShowWaypoints} id="show-path-layer" />
+export function ActiveMissionCard({ waypointCount, missionStats, points = [], board = null, empty = false }) {
+  // ยังไม่ได้เชื่อมต่อบอร์ด หรือไม่มีภารกิจ: แสดงแถวเดิมครบแต่ใส่ "-" แทนตัวเลข
+  if (empty || waypointCount === 0) {
+    return (
+      <>
+        <div className="ios-group">
+          <div className="ios-row">
+            <span>จุด Waypoint</span>
+            <span className="ios-row-value">{NO_DATA}</span>
+          </div>
+          <div className="ios-row">
+            <span>ระยะทางรวม</span>
+            <span className="ios-row-value">{NO_DATA}</span>
+          </div>
+          <div className="ios-row">
+            <span>ขนาดพื้นที่</span>
+            <span className="ios-row-value">{NO_DATA}</span>
+          </div>
+          <div className="ios-row">
+            <span>เวลาเดินหน้า</span>
+            <span className="ios-row-value">{NO_DATA}</span>
+          </div>
+          <div className="ios-row">
+            <span>หมุนกลับหัวแถว</span>
+            <span className="ios-row-value">{NO_DATA}</span>
           </div>
         </div>
-      )}
-    </div>
-  );
-}
-
-export function ActiveMissionCard({ waypointCount, missionStats, points = [], board = null }) {
-  if (waypointCount === 0) return null;
+        <p className="ios-note">คำนวณจากความเร็วอ้างอิง {NO_DATA}</p>
+        <div className="status-eta-card is-empty">
+          <span>เวลาทำงานโดยประมาณ</span>
+          <span className="status-eta-value">{NO_DATA}</span>
+        </div>
+      </>
+    );
+  }
   const est = estimateMissionTime(points, board?.params);
 
   return (
@@ -425,29 +416,32 @@ export function ActiveMissionCard({ waypointCount, missionStats, points = [], bo
   );
 }
 
-export function MissionProgressBar({ telemetry }) {
+/**
+ * Waypoint / ระยะที่เหลือ / ถึงปลายทาง (ETA) — อยู่ในแผงสถานะรถใต้กล่อง 2×2
+ * ยังไม่ได้เชื่อมต่อบอร์ด (empty) แสดง "-" แทนตัวเลข
+ */
+export function MissionProgressBar({ telemetry, empty = false }) {
   return (
-    <div className="status-overlay-bottom">
-      <div className="status-progress glass">
-        <div className="status-progress-item">
-          <div className="status-progress-label">Waypoint</div>
-          <div className="status-progress-value tnum">
-            {telemetry.currentWaypoint ?? 0} <small>/ {telemetry.totalWaypoints ?? 0}</small>
-          </div>
+    <div className="status-progress" role="group" aria-label="ความคืบหน้าภารกิจ">
+      <div className="status-progress-item">
+        <div className="status-progress-label">Waypoint</div>
+        <div className="status-progress-value tnum">
+          {empty ? NO_DATA : (
+            <>{telemetry.currentWaypoint ?? 0} <small>/ {telemetry.totalWaypoints ?? 0}</small></>
+          )}
         </div>
-        <div className="status-progress-item">
-          <div className="status-progress-label">ระยะที่เหลือ</div>
-          <div className="status-progress-value tnum">
-            {telemetry.distanceToNext ?? 0} <small>ม.</small>
-          </div>
+      </div>
+      <div className="status-progress-item">
+        <div className="status-progress-label">ระยะที่เหลือ</div>
+        <div className="status-progress-value tnum">
+          {empty ? NO_DATA : (
+            <>{telemetry.distanceToNext ?? 0} <small>ม.</small></>
+          )}
         </div>
-        <div className="status-progress-item">
-          <div className="status-progress-label">
-            <span className="lbl-long">ถึงปลายทาง (ETA)</span>
-            <span className="lbl-short">ETA</span>
-          </div>
-          <div className="status-progress-value tnum">{telemetry.estimatedTime || '—'}</div>
-        </div>
+      </div>
+      <div className="status-progress-item">
+        <div className="status-progress-label" title="ถึงปลายทาง (ETA)">ถึงปลายทาง (ETA)</div>
+        <div className="status-progress-value tnum">{empty ? NO_DATA : (telemetry.estimatedTime || NO_DATA)}</div>
       </div>
     </div>
   );

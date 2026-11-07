@@ -18,7 +18,7 @@
 
 import React, { useState } from 'react';
 import {
-  CheckCircle, ChevronDown, Circle, Crosshair, Hand, Home, Map as MapIcon, MousePointer2,
+  CheckCircle, Circle, Crosshair, Hand, Home, Map as MapIcon, MousePointer2,
   Navigation, PenTool, Route, ShieldAlert, Square as SquareIcon, Trash2, X,
 } from 'lucide-react';
 
@@ -110,7 +110,7 @@ export function MapToolbar({
   const ActiveIcon = active.icon;
 
   return (
-    <div className="maptool">
+    <div className={`maptool${open ? '' : ' is-collapsed'}`}>
       <div className="maptool-bar glass" role="toolbar" aria-label="เครื่องมือแผนที่">
         <button
           type="button"
@@ -121,7 +121,6 @@ export function MapToolbar({
           aria-expanded={open}
         >
           {open ? <MapIcon size={20} /> : <ActiveIcon size={20} />}
-          <ChevronDown size={12} className={`sw-2 maptool-chevron${open ? ' is-open' : ''}`} />
         </button>
 
         {open && <span className="maptool-divider" aria-hidden="true" />}

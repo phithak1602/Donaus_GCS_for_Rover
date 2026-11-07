@@ -190,15 +190,12 @@ svg.lucide { stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 }
 .app-logo {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   min-width: 120px;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.6px;
-  color: var(--label);
   user-select: none;
 }
-.app-logo-a { color: var(--logo-red); }
+/* โลโก้รูป (assets/logo.png สัดส่วน 596×185 พื้นโปร่งใส) */
+.app-logo-img { display: block; height: 38px; width: auto; -webkit-user-drag: none; }
 .app-nav { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
 .app-nav-seg {
   display: flex;
@@ -307,7 +304,8 @@ svg.lucide { stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 @media (max-width: 1023px) {
   .app-bar { gap: 10px; padding: 0 14px; }
-  .app-logo { min-width: 0; font-size: 22px; }
+  .app-logo { min-width: 0; }
+  .app-logo-img { height: 34px; }
   .app-bar-end { min-width: 0; }
   .app-nav-item { gap: 5px; padding: 0 10px; font-size: 13px; }
   .app-nav-item svg { width: 16px; height: 16px; }
@@ -1441,10 +1439,21 @@ textarea.ios-input.is-compact { height: auto; }
 
 /* ---------- มือถือ (< 768px): แผนที่ด้านบน + bottom sheet ---------- */
 @media (max-width: 767px) {
-  .planner-page { --plan-map-h: clamp(240px, 43dvh, 380px); }
-  .planner-map { bottom: auto; height: var(--plan-map-h); }
+  /*
+   * ขอบบนของแผง = --sheet-top (JS ตั้งตอนลาก) ถ้ายังไม่เคยลากใช้ค่ากลาง
+   * แผนที่สูงถึงใต้ขอบแผง 48px เสมอ ปุ่มบนแผนที่จึงลอยเหนือขอบแผงพอดีทุกระดับ
+   */
+  .planner-page {
+    --plan-map-h: clamp(240px, 43dvh, 380px);
+    --sheet-y: min(var(--sheet-top, calc(var(--plan-map-h) - 48px)), calc(100% - 60px));
+  }
+  .planner-map { bottom: auto; height: calc(var(--sheet-y) + 48px); }
+  .planner-page:not(.is-sheet-dragging) .planner-map,
+  .planner-page:not(.is-sheet-dragging) .planner-panel { transition: height 0.25s ease, top 0.25s ease; }
+  /* ปิดแผงแล้วแผนที่เต็มจอ */
+  .planner-page.is-panel-hidden .planner-map { bottom: 0; height: auto; }
   .planner-topleft { top: 12px; left: 12px; right: 12px; max-width: none; align-items: stretch; gap: 8px; }
-  .planner-page.is-panel-hidden .planner-topleft { max-width: none; right: 64px; }
+  .planner-page.is-panel-hidden .planner-topleft { max-width: none; right: 12px; }
   .coord-search { padding: 0 6px 0 10px; }
   .coord-search input { flex: 1 1 0; width: auto; min-width: 0; }
   .cursor-chip { display: none; }
@@ -1454,10 +1463,13 @@ textarea.ios-input.is-compact { height: auto; }
   .planner-page .locate-btn { width: 44px; height: 44px; }
   .planner-page .zoom-pill { left: 66px; bottom: 60px; margin-bottom: 9px; }
   .planner-page .zoom-ctrl { left: 12px; bottom: 112px; }
+  .planner-page.is-panel-hidden .locate-btn-wrapper { bottom: 16px; }
+  .planner-page.is-panel-hidden .zoom-pill { bottom: 16px; }
+  .planner-page.is-panel-hidden .zoom-ctrl { bottom: 68px; }
 
   .planner-panel {
     --tile: var(--sheet-tile);
-    top: calc(var(--plan-map-h) - 48px);
+    top: var(--sheet-y);
     right: 0;
     bottom: 0;
     left: 0;
@@ -1468,9 +1480,26 @@ textarea.ios-input.is-compact { height: auto; }
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .planner-grabber { display: flex; justify-content: center; padding: 6px 0 2px; }
+  /* ขีดจับกับหัวแผงเป็นที่จับลาก — ห้ามให้เบราว์เซอร์เอานิ้วไปเลื่อนหน้า */
+  .planner-grabber {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: none;
+    width: 100%;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .planner-grabber:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
   .planner-grabber > span { width: 36px; height: 5px; border-radius: 3px; background: var(--grabber); }
-  .planner-head { align-items: center; padding: 6px 16px 8px; }
+  .planner-head { align-items: center; padding: 4px 16px 8px; touch-action: none; }
+  .planner-page.is-sheet-dragging .planner-grabber { cursor: grabbing; }
+  .planner-page.is-sheet-dragging { user-select: none; -webkit-user-select: none; }
   .planner-title { font-size: 20px; }
   .planner-sub { display: none; }
   .planner-fields { height: 32px; border-radius: 16px; font-size: 13px; }
@@ -1691,7 +1720,7 @@ textarea.ios-input.is-compact { height: auto; }
 .locate-btn:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
 .locate-icon { width: 22px; height: 22px; }
 
-/* ปุ่มลอยเหลี่ยมมน (ชั้นแผนที่ ฯลฯ) */
+/* ปุ่มลอยเหลี่ยมมน (ปุ่มเปิดแผงวางแผน ฯลฯ) */
 .map-fab {
   display: flex;
   align-items: center;
@@ -1707,22 +1736,10 @@ textarea.ios-input.is-compact { height: auto; }
 }
 .map-fab:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
 
-/* เมนูชั้นแผนที่ (หน้าสถานะ) */
-.map-layers { position: absolute; top: 16px; right: 16px; z-index: 1001; }
-.map-layers-pop {
-  position: absolute;
-  top: 52px;
-  right: 0;
-  width: 280px;
-  padding: 12px;
-  border-radius: 16px;
-}
-.map-layers-title { margin: 0 4px 8px; font-size: 13px; color: var(--label2); }
-
 /* ==========================================================================
    หน้า "สถานะรถ"
-   แท็บเล็ต: แผนที่เต็มจอ · แผงลอยซ้าย 352px · แถบ Waypoint/ระยะ/ETA ลอยล่าง
-            · ชั้นแผนที่ขวาบน · ซูมกับปุ่มไปตำแหน่งรถขวาล่าง
+   แท็บเล็ต: แผนที่เต็มจอ · แผงลอยซ้าย 352px (มีแถบ Waypoint/ระยะ/ETA ในแผง)
+            · ซูมกับปุ่มไปตำแหน่งรถขวาล่าง
    ========================================================================== */
 .status-page { overflow: hidden; }
 .status-map { position: absolute; inset: 0; z-index: 0; }
@@ -1730,7 +1747,7 @@ textarea.ios-input.is-compact { height: auto; }
 /* ปุ่มตำแหน่งรถกับซูมย้ายไปขวาล่าง เพราะแผงซ้ายสูงเต็มแผนที่ */
 .status-page .locate-btn-wrapper { left: auto; right: 16px; bottom: 16px; }
 .status-page .zoom-pill { left: auto; right: 16px; bottom: 74px; margin-bottom: 0; min-width: 48px; justify-content: center; }
-/* กล่องซูมละเอียดเปิดข้างปุ่ม + − ไม่ทับแถบ Waypoint/ETA */
+/* กล่องซูมละเอียดเปิดข้างปุ่ม + − */
 .status-page .zoom-ctrl { left: auto; right: 72px; bottom: 110px; }
 .status-page .zoom-quick { display: flex; right: 16px; bottom: 110px; }
 
@@ -1804,6 +1821,8 @@ textarea.ios-input.is-compact { height: auto; }
   font-weight: 600;
 }
 .status-eta-value { font-size: 22px; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; }
+.status-eta-card.is-empty { background: var(--tile); }
+.status-eta-card.is-empty .status-eta-value { color: var(--label2); }
 .status-path-switch { margin-top: 12px; }
 .status-coord { font-size: 14px; text-align: right; }
 
@@ -1820,50 +1839,30 @@ textarea.ios-input.is-compact { height: auto; }
 .status-care-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; margin-bottom: 8px; }
 .status-care-due { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; font-weight: 600; }
 
-/* แถบ Waypoint / ระยะที่เหลือ / ETA */
-.status-overlay-bottom {
-  position: absolute;
-  left: 384px;
-  right: 84px;
-  bottom: 16px;
-  z-index: 1000;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
+/* แถบ Waypoint / ระยะที่เหลือ / ETA — อยู่ในแผงใต้กล่อง 2×2 */
 .status-progress {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: 100%;
-  max-width: 560px;
-  padding: 12px 8px;
-  border-radius: 18px;
-  pointer-events: auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  margin-top: 8px;
+  padding: 10px 0;
+  border-radius: 14px;
+  background: var(--tile);
 }
-.status-progress-item { min-width: 0; padding: 0 14px; }
+.status-progress-item { min-width: 0; padding: 0 12px; }
 .status-progress-item + .status-progress-item { border-left: 1px solid var(--separator); }
 .status-progress-label { font-size: 12px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status-progress-value { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status-progress-value small { font-size: 14px; font-weight: 400; color: var(--label2); }
-.status-progress-label .lbl-short { display: none; }
-@media (max-width: 1023px) {
-  .status-progress-label .lbl-long { display: none; }
-  .status-progress-label .lbl-short { display: inline; }
-}
+.status-progress-value { margin-top: 2px; font-size: 18px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-progress-value small { font-size: 13px; font-weight: 400; color: var(--label2); }
 
 .status-phone-top { display: none; }
 .logo-pill {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   height: 36px;
   padding: 0 12px;
   border-radius: 18px;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  line-height: 36px;
-  color: var(--label);
 }
+.logo-pill-img { display: block; height: 26px; width: auto; -webkit-user-drag: none; }
 
 /* ---------- มือถือ (< 768px): แผนที่ด้านบน + bottom sheet ---------- */
 @media (max-width: 767px) {
@@ -1884,25 +1883,14 @@ textarea.ios-input.is-compact { height: auto; }
   }
   .status-phone-top > * { pointer-events: auto; }
 
-  .status-page .locate-btn-wrapper { right: 12px; bottom: 100px; }
+  /* ปุ่มบนแผนที่อยู่ใน container ของแผนที่ — ยกให้พ้นขอบ sheet ที่ทับแผนที่ 22px */
+  .status-page .locate-btn-wrapper { right: 12px; bottom: 34px; }
   .status-page .locate-btn { width: 44px; height: 44px; border-radius: 22px; }
   .status-page .locate-icon { width: 20px; height: 20px; }
-  .status-page .zoom-pill { right: 64px; bottom: 109px; min-width: 0; }
-  .status-page .zoom-ctrl { right: auto; left: 12px; bottom: 100px; }
+  .status-page .zoom-pill { right: 64px; bottom: 43px; min-width: 0; }
+  .status-page .zoom-ctrl { right: auto; left: 12px; bottom: 34px; }
   .status-page .zoom-quick { display: none; }
-  .map-layers { display: none; }
-
-  .status-overlay-bottom {
-    left: 12px;
-    right: 12px;
-    bottom: auto;
-    top: calc(var(--status-map-h) - 88px);
-  }
-  .status-progress { max-width: none; padding: 8px 4px; border-radius: 16px; }
-  .status-progress-item { padding: 0 10px; }
-  .status-progress-label { font-size: 11px; }
   .status-progress-value { font-size: 17px; }
-  .status-progress-value small { font-size: 13px; }
 
   .status-panel {
     --tile: var(--sheet-tile);
@@ -2133,16 +2121,6 @@ textarea.ios-input.is-compact { height: auto; }
 .maptool-btn { flex: 0 0 auto; min-width: 62px; min-height: 48px; }
 .maptool-label { line-height: 1.15; }
 .maptool-divider { flex: none; width: 1px; height: 24px; background: var(--separator); }
-.maptool-chevron {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  width: 10px;
-  height: 10px;
-  color: var(--label2);
-  transition: transform 0.18s ease;
-}
-.maptool-chevron.is-open { transform: rotate(180deg); }
 
 /* ชื่อเครื่องมือที่ใช้อยู่ — โชว์เฉพาะมือถือ (ที่ซ่อนชื่อบนปุ่ม) */
 .maptool-hint { display: none; }
@@ -2210,6 +2188,9 @@ textarea.ios-input.is-compact { height: auto; }
 @media (max-width: 767px) {
   .maptool { align-items: stretch; }
   .maptool-bar { justify-content: space-between; padding: 3px; gap: 0; }
+  /* พับแล้วเหลือปุ่มเดียว — ไม่ยืดเต็มความกว้างจอ */
+  .maptool.is-collapsed { align-items: flex-start; }
+  .maptool.is-collapsed .maptool-bar { justify-content: flex-start; }
   .maptool-divider { display: none; }
   .maptool-btn { min-width: 40px; width: 40px; min-height: 40px; height: 40px; }
   .maptool-hint {
@@ -2225,7 +2206,7 @@ textarea.ios-input.is-compact { height: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .maptool-btn, .maptool-toggle, .maptool-chevron { transition: none; }
+  .maptool-btn, .maptool-toggle { transition: none; }
 }
 
 /* ---------------------------------------------------------------------------

@@ -142,6 +142,96 @@ export function PlannerPage({
   useEffect(() => {
     if (planBodyRef.current) planBodyRef.current.scrollTop = 0;
   }, [panelTab]);
+
+  /*
+   * มือถือ: ลากแผงวางแผน (bottom sheet) ขึ้นลงได้ — การแสดงผลอย่างเดียว
+   * ตำแหน่งขอบบนของแผงเก็บเป็นตัวแปร CSS --sheet-top บน .planner-page
+   * แผนที่สูงตามขอบแผงเอง (กฎอยู่ใน index.css) จึงไม่ต้อง re-render ระหว่างลาก
+   * ปล่อยนิ้วแล้วดีดไปจุดพักที่ใกล้ที่สุด: ขยายสุด / กลาง / ย่อเหลือหัวแผง
+   */
+  const pageRef = useRef(null);
+  const sheetRef = useRef(null);
+  const sheetDragRef = useRef(null);
+  const sheetJustDraggedRef = useRef(false);
+  const sheetStopsOf = (page, sheet) => {
+    const h = page.clientHeight;
+    const vh = window.innerHeight || h;
+    const tabs = sheet.querySelector('.planner-tabs');
+    const headH = tabs ? tabs.offsetTop + tabs.offsetHeight + 8 : 120;
+    const collapsed = Math.max(0, h - headH);
+    // ขยายสุดได้แค่ใต้แถบเครื่องมือ + ที่ของปุ่มตำแหน่งรถ/ซูม (ปุ่มลอยเหนือขอบแผง 56px)
+    const bar = page.querySelector('.planner-topleft .maptool-bar');
+    const barBottom = bar ? bar.getBoundingClientRect().bottom - page.getBoundingClientRect().top : 110;
+    const expanded = Math.min(collapsed, Math.round(Math.max(120, h * 0.18, barBottom + 64)));
+    const middle = Math.min(collapsed, Math.max(expanded, Math.round(Math.min(380, Math.max(240, vh * 0.43)) - 48)));
+    return [expanded, middle, collapsed];
+  };
+  const setSheetTop = (page, top) => page.style.setProperty('--sheet-top', `${Math.round(top)}px`);
+  const onSheetPointerDown = (e) => {
+    const page = pageRef.current;
+    const sheet = sheetRef.current;
+    if (!page || !sheet || !window.matchMedia('(max-width: 767px)').matches) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    // ปุ่มบนหัวแผง (แปลง / ปิด) ยังกดได้ตามปกติ
+    if (e.target.closest('.planner-head button')) return;
+    const stops = sheetStopsOf(page, sheet);
+    sheetDragRef.current = {
+      id: e.pointerId, startY: e.clientY, startTop: sheet.offsetTop,
+      lastY: e.clientY, lastT: e.timeStamp, v: 0, moved: false, stops,
+    };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ไม่รองรับก็ลากต่อได้ */ }
+  };
+  const onSheetPointerMove = (e) => {
+    const d = sheetDragRef.current;
+    const page = pageRef.current;
+    if (!d || d.id !== e.pointerId || !page) return;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.abs(dy) < 6) return;
+    if (!d.moved) { d.moved = true; page.classList.add('is-sheet-dragging'); }
+    const dt = Math.max(1, e.timeStamp - d.lastT);
+    d.v = (e.clientY - d.lastY) / dt;
+    d.lastY = e.clientY;
+    d.lastT = e.timeStamp;
+    const [min, , max] = d.stops;
+    setSheetTop(page, Math.min(max, Math.max(min, d.startTop + dy)));
+  };
+  const onSheetPointerEnd = (e) => {
+    const d = sheetDragRef.current;
+    const page = pageRef.current;
+    const sheet = sheetRef.current;
+    if (!d || d.id !== e.pointerId || !page || !sheet) return;
+    sheetDragRef.current = null;
+    if (!d.moved) return;
+    page.classList.remove('is-sheet-dragging');
+    // กันไม่ให้ click ที่ตามมาหลังลากไปสลับความสูงซ้ำ
+    sheetJustDraggedRef.current = true;
+    setTimeout(() => { sheetJustDraggedRef.current = false; }, 0);
+    const [expanded, , collapsed] = d.stops;
+    const stops = d.stops;
+    const cur = d.startTop + (e.clientY - d.startY);
+    let target = stops.reduce((a, b) => (Math.abs(b - cur) < Math.abs(a - cur) ? b : a));
+    // ปัดเร็ว ๆ ให้ไปจุดพักถัดไปตามทิศที่ปัด
+    if (Math.abs(d.v) > 0.5) {
+      target = d.v > 0 ? (stops.find((s) => s > cur + 1) ?? collapsed) : ([...stops].reverse().find((s) => s < cur - 1) ?? expanded);
+    }
+    setSheetTop(page, target);
+  };
+  // แตะ (หรือกด Enter) ที่ขีดจับ: กลาง -> ขยายสุด, นอกนั้นกลับมากลาง
+  const onGrabberClick = () => {
+    const page = pageRef.current;
+    const sheet = sheetRef.current;
+    if (sheetJustDraggedRef.current || !page || !sheet) return;
+    const [expanded, middle, collapsed] = sheetStopsOf(page, sheet);
+    const cur = sheet.offsetTop;
+    const near = [expanded, middle, collapsed].reduce((a, b) => (Math.abs(b - cur) < Math.abs(a - cur) ? b : a));
+    setSheetTop(page, near === middle ? expanded : middle);
+  };
+  const sheetDragProps = {
+    onPointerDown: onSheetPointerDown,
+    onPointerMove: onSheetPointerMove,
+    onPointerUp: onSheetPointerEnd,
+    onPointerCancel: onSheetPointerEnd,
+  };
   const [showMissionManager, setShowMissionManager] = useState(false);
   const [serverMissions, setServerMissions] = useState([]);
   const [guideData, setGuideData] = useState({});
@@ -733,7 +823,7 @@ export function PlannerPage({
   );
 
   return (
-    <div className={`donaus-content planner-page${trainGeo ? ' is-trailer' : ''}${showPanel ? '' : ' is-panel-hidden'}`}>
+    <div ref={pageRef} className={`donaus-content planner-page${trainGeo ? ' is-trailer' : ''}${showPanel ? '' : ' is-panel-hidden'}`}>
       {/* มุมซ้ายบน: ค้นพิกัด (วาร์ปไปยังพิกัด) + แถบเครื่องมือแผนที่ */}
       <div className="planner-topleft">
         <div className="coord-search glass" role="search" aria-label="ไปยังพิกัด">
@@ -1128,9 +1218,18 @@ export function PlannerPage({
 
       {/* แผงวางแผน — แท็บ เส้นทาง / เครื่องมือ (หรือ ลดจุดหมุน · พ่วงท้าย) / ส่งไปรถ */}
       {showPanel && (
-        <aside className="planner-panel glass" aria-label="แผงวางแผน">
-          <div className="planner-grabber" aria-hidden="true"><span /></div>
-          <div className="planner-head">
+        <aside ref={sheetRef} className="planner-panel glass" aria-label="แผงวางแผน">
+          <button
+            type="button"
+            className="planner-grabber"
+            aria-label="ปรับความสูงแผง (ลากขึ้นลงหรือแตะ)"
+            title="ลากขึ้นลงเพื่อปรับความสูงแผง"
+            onClick={onGrabberClick}
+            {...sheetDragProps}
+          >
+            <span aria-hidden="true" />
+          </button>
+          <div className="planner-head" {...sheetDragProps}>
             <div className="planner-titles">
               <h1 className="planner-title">{trainGeo ? 'วางแผนแบบมีพ่วง' : 'วางแผนภารกิจ'}</h1>
               <p className="planner-sub">{planSubtitle}</p>
