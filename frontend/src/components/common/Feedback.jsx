@@ -2,7 +2,7 @@
 // องค์ประกอบแจ้งสถานะ: spinner, toast, error boundary
 // ==========================================
 import React from 'react';
-import { Activity, Radio, ShieldAlert } from 'lucide-react';
+import { Activity, Radio, ShieldAlert, X } from 'lucide-react';
 
 export function LoadingOverlay({ show, title, detail }) {
   if (!show) return null;
@@ -21,44 +21,85 @@ const TOAST_MS = 6000;
 /** ข้อความวิกฤติ (เช่น สั่ง HOLD ไม่สำเร็จ) ค้างนานกว่า จะได้ไม่พลาด */
 const TOAST_CRITICAL_MS = 12000;
 const toastMs = (m) => ((m.severity ?? 6) <= 2 ? TOAST_CRITICAL_MS : TOAST_MS);
-/** เวลาที่หน้าเว็บได้รับข้อความ (นาฬิกาเครื่องเดียวกับ Date.now() เสมอ) */
-const shownAt = (m) => m.receivedAt ?? (m.timestamp || 0) * 1000;
+/** โชว์พร้อมกันไม่เกินนี้ (ใหม่สุดอยู่ล่าง) */
+const TOAST_MAX = 4;
+const pageVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
 
 /**
- * แถบข้อความลอยมุมล่างขวา แสดง 6 วินาทีแล้วหาย
+ * แถบข้อความลอยมุมล่างขวา แสดง 6 วินาที (วิกฤติ 12 วินาที) แล้วหาย
  *
- * แก้บั๊กเดิม 2 จุด
- *  1. เดิมกรองด้วย `Date.now() - msg.id < 5000` แต่ `id` เป็นเลขลำดับ (1, 2, 3...)
- *     ไม่ใช่เวลา ทำให้ผลลัพธ์เป็นค่ามหาศาลเสมอ -> ไม่เคยมี toast ขึ้นเลย
- *     ตอนนี้ใช้ `timestamp` (epoch วินาที) ที่ backend ส่งมาจริง
- *  2. เดิมไม่มีตัวจับเวลา ทำให้ toast ค้างจนกว่าจะมี re-render อื่นมาเตะ
+ * เริ่มนับเวลาเมื่อ "ผู้ใช้มองเห็นได้" เท่านั้น
+ * --------------------------------------------
+ * ตอนสลับไปหน้าต่างอื่น (เช่น Mission Planner) เบราว์เซอร์ชะลอตัวจับเวลาของแท็บนี้
+ * ของเดิมจึงมี toast ค้างไม่ยอมปิดตอนกลับมา และ toast ที่มาระหว่างไม่อยู่ก็หมดเวลาไปก่อน
+ * ผู้ใช้ไม่เคยเห็น  ตอนนี้: ข้อความที่มาตอนหน้าเว็บถูกซ่อนจะรอจนกลับมาแล้วค่อยนับ
+ * และกลับมาเมื่อไรอันที่หมดเวลาแล้วปิดทันที  มีปุ่มปิดเองได้ด้วย
  */
-export function Toasts({ messages }) {
+export function Toasts({ toasts = [], onDismiss = () => {} }) {
   const [, setTick] = React.useState(0);
+  const [visibleDoc, setVisibleDoc] = React.useState(pageVisible);
+  // `${key}#${rev}` -> เวลาที่เริ่มให้ผู้ใช้เห็น
+  const shownAt = React.useRef(new Map());
 
-  const toasts = messages.filter((m) => m.isToast);
-  const newest = toasts.length > 0 ? Math.max(...toasts.map(shownAt)) : 0;
+  React.useEffect(() => {
+    const onVis = () => {
+      setVisibleDoc(pageVisible());
+      setTick((t) => t + 1);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', onVis);
+    };
+  }, []);
 
   React.useEffect(() => {
     if (toasts.length === 0) return undefined;
-    const timer = setInterval(() => setTick((t) => t + 1), 1000);
+    const timer = setInterval(() => setTick((t) => t + 1), 500);
     return () => clearInterval(timer);
-  }, [toasts.length, newest]);
+  }, [toasts.length]);
 
-  const now = Date.now();
-  const visible = toasts.filter((m) => now - shownAt(m) < toastMs(m));
+  // จดเวลาเริ่มเห็น + ปิดอันที่หมดเวลา (ทำหลังวาดเสร็จทุกครั้ง)
+  React.useEffect(() => {
+    const now = Date.now();
+    const live = new Set();
+    toasts.slice(-TOAST_MAX).forEach((t) => {
+      const id = `${t.key}#${t.rev}`;
+      live.add(id);
+      if (!shownAt.current.has(id) && visibleDoc) shownAt.current.set(id, now);
+      const at = shownAt.current.get(id);
+      if (at != null && now - at >= toastMs(t)) onDismiss(t.key, t.rev);
+    });
+    [...shownAt.current.keys()].forEach((id) => {
+      if (!live.has(id)) shownAt.current.delete(id);
+    });
+  });
 
+  const shown = toasts.slice(-TOAST_MAX);
   return (
     <div className="toast-stack" aria-live="polite">
-      {visible.map((msg) => {
-        const isError = msg.severity <= 4;
+      {shown.map((t) => {
+        const isError = t.severity <= 4;
         return (
-          <div key={msg.id} className={`toast glass${isError ? ' is-error' : ''}`} role={isError ? 'alert' : 'status'}>
+          <div
+            key={t.key}
+            className={`toast glass${isError ? ' is-error' : ''}`}
+            role={isError ? 'alert' : 'status'}
+            data-key={t.key}
+            data-rev={t.rev}
+          >
             <div className="toast-head">
               {isError ? <ShieldAlert size={16} /> : <Radio size={16} />}
-              <span>{msg.severity <= 2 ? 'แจ้งเตือนสำคัญ' : isError ? 'แจ้งเตือนจากระบบ' : 'ข้อความจากระบบ'}</span>
+              <span className="toast-title">
+                {t.severity <= 2 ? 'แจ้งเตือนสำคัญ' : isError ? 'แจ้งเตือนจากระบบ' : 'ข้อความจากระบบ'}
+              </span>
+              {t.count > 1 && <span className="toast-count tnum">×{t.count}</span>}
+              <button type="button" className="toast-close" onClick={() => onDismiss(t.key)} aria-label="ปิดการแจ้งเตือน">
+                <X size={14} className="sw-2" />
+              </button>
             </div>
-            <div className="toast-text">{msg.text}</div>
+            <div className="toast-text">{t.text}</div>
           </div>
         );
       })}

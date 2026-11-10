@@ -48,13 +48,18 @@ export function LinkHealthBar({ telemetry }) {
 
   const items = [];
   const age = telemetry.heartbeatAge;
-  if (telemetry.linkAlive === false) {
-    items.push(age == null
-      ? 'ยังไม่ได้รับสัญญาณจากรถเลย'
-      : `ไม่ได้ยินเสียงรถมา ${Number(age).toFixed(0)} วินาที — วิทยุอาจขาดหรือรถดับ`);
-  }
-  if (telemetry.portWriteDead) {
-    items.push('เขียนข้อมูลลงพอร์ตไม่ได้ — คำสั่งที่ส่งไปกำลังถูกทิ้ง');
+  if (telemetry.portReadDead) {
+    // รู้สาเหตุแล้วว่าพอร์ตฝั่งเราตาย — ไม่ต้องเดาว่าวิทยุขาด/เขียนไม่ลงอีก
+    items.push('พอร์ตของบอร์ดใช้งานไม่ได้ (สายหลุดหรือเครื่องพัก) — ตัดการเชื่อมต่อแล้วเชื่อมต่อใหม่');
+  } else {
+    if (telemetry.linkAlive === false) {
+      items.push(age == null
+        ? 'ยังไม่ได้รับสัญญาณจากรถเลย'
+        : `ไม่ได้ยินเสียงรถมา ${Number(age).toFixed(0)} วินาที — วิทยุอาจขาดหรือรถดับ`);
+    }
+    if (telemetry.portWriteDead) {
+      items.push('เขียนข้อมูลลงพอร์ตไม่ได้ — คำสั่งที่ส่งไปกำลังถูกทิ้ง');
+    }
   }
   if (Number(telemetry.posAge) > 5) {
     items.push(`ตำแหน่งบนแผนที่ค้างมา ${Number(telemetry.posAge).toFixed(0)} วินาที`);
@@ -81,6 +86,7 @@ export function LinkHealthBar({ telemetry }) {
 export function LinkHealthDot({ telemetry }) {
   if (!telemetry || !telemetry.connected) return null;
   const bad = telemetry.linkAlive === false
+    || telemetry.portReadDead
     || telemetry.portWriteDead
     || Number(telemetry.posAge) > 5
     || (telemetry.rtkRetry && telemetry.rtkRetry.attempt > 0);
@@ -96,19 +102,38 @@ export function LinkHealthDot({ telemetry }) {
 }
 
 /**
+ * สถานะการขับเคลื่อนที่แสดงได้อย่างซื่อตรง
+ *
+ * ไม่ได้เชื่อมต่อ / ยังไม่ได้ HEARTBEAT (armed = null) ต้องขึ้น "—"
+ * ห้ามขึ้น ARMED ค้างจากรอบก่อน และห้ามขึ้น DISARM เพราะถ้าสายหลุดตอนรถ ARM อยู่
+ * รถก็ยัง ARM อยู่จริง การบอกว่า DISARM จะทำให้คนเดินเข้าไปใกล้รถโดยไม่ระวัง
+ * ต่ออยู่แต่ไม่ได้ยินเสียงรถ = โชว์ค่าล่าสุด พร้อมบอกว่าเป็นค่าเก่า
+ */
+function driveState(telemetry) {
+  if (!telemetry.connected) return { text: '—', cls: '', sub: 'ไม่ได้เชื่อมต่อ' };
+  if (telemetry.armed == null) return { text: '—', cls: '', sub: 'ยังไม่ได้รับข้อมูล' };
+  const stale = telemetry.linkAlive === false;
+  if (telemetry.armed) {
+    return { text: 'ARMED', cls: ' t-red', sub: stale ? 'ค่าล่าสุดก่อนสัญญาณขาด' : 'พร้อมขับเคลื่อน' };
+  }
+  return { text: 'DISARM', cls: stale ? ' t-orange' : '', sub: stale ? 'ค่าล่าสุดก่อนสัญญาณขาด' : 'มอเตอร์ไม่ทำงาน' };
+}
+
+/**
  * แถบสรุปตอนพับ — สี่อย่างที่ต้องรู้ตลอดเวลาขณะรถวิ่ง
  * ติดอาวุธหรือยัง · โหมดอะไร · หันไปทางไหน · เร็วเท่าไร
  */
 export function ArmModeSummary({ telemetry }) {
-  const armed = !!telemetry.armed;
-  const mode = telemetry.mode || '—';
-  const unknown = !telemetry.mode || telemetry.mode === 'UNKNOWN';
+  const drive = driveState(telemetry);
+  const live = !!telemetry.connected;
+  const mode = live ? (telemetry.mode || '—') : '—';
+  const unknown = live && (!telemetry.mode || telemetry.mode === 'UNKNOWN');
   return (
     <>
-      <span className={`status-chip${armed ? ' t-red' : ''}`}>{armed ? 'ARMED' : 'DISARM'}</span>
+      <span className={`status-chip${drive.cls}`}>{drive.text}</span>
       <span className={`status-chip${unknown ? ' t-orange' : ''}`}>{mode}</span>
-      <span className="status-chip tnum">{Math.round(telemetry.heading || 0)}°</span>
-      <span className="status-chip tnum">{Number(telemetry.speed || 0).toFixed(1)} m/s</span>
+      <span className="status-chip tnum">{live ? `${Math.round(telemetry.heading || 0)}°` : '—°'}</span>
+      <span className="status-chip tnum">{live ? Number(telemetry.speed || 0).toFixed(1) : '—'} m/s</span>
     </>
   );
 }
@@ -139,32 +164,43 @@ export function GpsSummary({ telemetry }) {
 /** กล่อง 2×2 — การขับเคลื่อน · โหมด · ทิศหน้ารถ · ความเร็ว */
 export function ArmModeCards({ telemetry }) {
   const heading = Math.round(telemetry.heading || 0);
-  const armed = !!telemetry.armed;
+  const drive = driveState(telemetry);
+  // ตัดการเชื่อมต่อแล้ว ค่าทิศ/ความเร็ว/โหมดเป็นของเก่า ห้ามโชว์เหมือนค่าจริง
+  const live = !!telemetry.connected;
   const unknown = !telemetry.mode || telemetry.mode === 'UNKNOWN';
 
   return (
     <div className="status-tiles">
       <div className="status-tile">
         <div className="status-tile-label">การขับเคลื่อน</div>
-        <div className={`status-tile-value${armed ? ' t-red' : ''}`}>{armed ? 'ARMED' : 'DISARM'}</div>
-        <div className="status-tile-sub">{armed ? 'พร้อมขับเคลื่อน' : 'มอเตอร์ไม่ทำงาน'}</div>
+        <div className={`status-tile-value${drive.cls}`}>{drive.text}</div>
+        <div className="status-tile-sub">{drive.sub}</div>
       </div>
       <div className="status-tile">
         <div className="status-tile-label">โหมด</div>
-        <div className={`status-tile-value${unknown ? ' t-orange' : ''}`}>{telemetry.mode || 'UNKNOWN'}</div>
-        <div className="status-tile-sub">{unknown ? 'ยังไม่ได้รับข้อมูล' : (MODE_HINT[telemetry.mode] || 'โหมดปัจจุบัน')}</div>
+        {live ? (
+          <>
+            <div className={`status-tile-value${unknown ? ' t-orange' : ''}`}>{telemetry.mode || 'UNKNOWN'}</div>
+            <div className="status-tile-sub">{unknown ? 'ยังไม่ได้รับข้อมูล' : (MODE_HINT[telemetry.mode] || 'โหมดปัจจุบัน')}</div>
+          </>
+        ) : (
+          <>
+            <div className="status-tile-value">—</div>
+            <div className="status-tile-sub">ไม่ได้เชื่อมต่อ</div>
+          </>
+        )}
       </div>
       <div className="status-tile">
         <div className="status-tile-label">ทิศหน้ารถ</div>
         <div className="status-tile-line">
-          <span className="status-tile-value tnum">{heading}°</span>
-          <span className="status-tile-unit">{headingName(heading)}</span>
+          <span className="status-tile-value tnum">{live ? `${heading}°` : '—'}</span>
+          {live && <span className="status-tile-unit">{headingName(heading)}</span>}
         </div>
       </div>
       <div className="status-tile">
         <div className="status-tile-label">ความเร็ว</div>
         <div className="status-tile-line">
-          <span className="status-tile-value tnum">{Number(telemetry.speed || 0).toFixed(1)}</span>
+          <span className="status-tile-value tnum">{live ? Number(telemetry.speed || 0).toFixed(1) : '—'}</span>
           <span className="status-tile-unit">m/s</span>
         </div>
       </div>

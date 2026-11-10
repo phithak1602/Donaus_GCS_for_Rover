@@ -20,7 +20,7 @@ connected_clients = set()
 # --- ข้อมูล telemetry ที่ broadcast ออกไปทุก 200 ms ---
 telemetry_data = {
     "mode": "UNKNOWN",
-    "armed": False,
+    "armed": None,   # None = ยังไม่รู้ (ยังไม่ต่อบอร์ด / ยังไม่ได้ HEARTBEAT)
     "battery": 0,
     "speed": 0.0,
     "heading": 0,

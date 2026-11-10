@@ -366,10 +366,30 @@ def _send_mission_item(seq):
 _rx_error_count = 0
 _rx_error_logged_at = 0.0
 
+# อ่านพอร์ตพังติดกันกี่ครั้งถึงถือว่า "พอร์ตตายแล้ว" (~0.3 วินาที)
+# ข้อผิดพลาดครั้งเดียวที่สลับกับการอ่านสำเร็จจะถูกนับใหม่ทุกครั้ง จึงไม่เตือนพร่ำเพรื่อ
+PORT_DEAD_ERRORS = 20
+_port_read_dead = False
+
+
+def port_read_dead():
+    """พอร์ตของบอร์ดอ่านไม่ได้แล้วหรือเปล่า (สาย USB หลุด / เครื่องพักแล้วพอร์ตหาย)
+
+    ต่างจาก linkAlive=false ที่แปลว่า "พอร์ตยังดี แต่ไม่ได้ยินเสียงรถ" (วิทยุขาด/รถดับ)
+    อันนี้คือพอร์ตฝั่งเราเองใช้ไม่ได้ ต้องตัดการเชื่อมต่อแล้วต่อใหม่เท่านั้น
+    """
+    return _port_read_dead and state.vehicle is not None
+
+
+def _reset_port_health():
+    global _rx_error_count, _port_read_dead
+    _rx_error_count = 0
+    _port_read_dead = False
+
 
 def mavlink_thread():
     """เธรดหลักที่อ่านข้อความ MAVLink ตลอดเวลา"""
-    global _rx_error_count, _rx_error_logged_at, _last_heartbeat
+    global _rx_error_count, _rx_error_logged_at, _last_heartbeat, _port_read_dead
     last_stats_save = time.time()
     print("Starting MAVLink listener thread...")
 
@@ -409,6 +429,10 @@ def mavlink_thread():
                 _report_command_ack(msg.command, msg.result)
 
             elif mtype == "HEARTBEAT":
+                if state.vehicle is not v:
+                    # ถูกตัดการเชื่อมต่อระหว่างที่ข้อความนี้กำลังถูกประมวลผล
+                    # ห้ามเขียนสถานะ ARM/โหมดทับค่าที่ disconnect() เพิ่งล้างไว้
+                    continue
                 # ใช้ดูว่าลิงก์ยังมีชีวิตอยู่จริงไหม ไม่ใช่แค่ดองเกิลยังเสียบอยู่
                 _last_heartbeat = time.time()
                 telemetry_data["mode"] = mavutil.mode_string_v10(msg)
@@ -540,10 +564,26 @@ def mavlink_thread():
             if now - _rx_error_logged_at > 5.0:
                 _rx_error_logged_at = now
                 print(f"Exception in MAVLink thread ({_rx_error_count} ครั้ง): {e}")
+            # อ่านพอร์ตพังติดกัน = พอร์ตตายแล้ว ต้องบอกผู้ใช้ตรง ๆ ครั้งเดียว
+            # เดิมเงียบ ผู้ใช้เห็นแต่ "NTRIP ขาด" วนไปมา ซึ่งชี้ผิดที่
+            # (SerialException ของ pyserial เป็นลูกของ OSError)
+            if (_rx_error_count >= PORT_DEAD_ERRORS and not _port_read_dead
+                    and isinstance(e, OSError) and state.vehicle is v):
+                _port_read_dead = True
+                print(f"[MAVLink] พอร์ตของบอร์ดอ่านไม่ได้แล้ว: {e}")
+                add_alert(
+                    "อ่านข้อมูลจากพอร์ตของบอร์ดไม่ได้แล้ว (สาย USB/วิทยุหลุด หรือคอมพิวเตอร์เข้าโหมดพัก)"
+                    " — กดตัดการเชื่อมต่อ แล้วเชื่อมต่อใหม่",
+                    2,
+                )
             # พังติดกันเกิน 50 ครั้ง = อุปกรณ์น่าจะหลุดจริง ถอยให้ยาวขึ้น
             time.sleep(0.2 if _rx_error_count > 50 else 0.01)
         else:
             _rx_error_count = 0
+            if _port_read_dead:
+                # พอร์ตกลับมาอ่านได้เอง (เช่นสายหลวมแล้วแน่นกลับ)
+                _port_read_dead = False
+                add_alert("พอร์ตของบอร์ดกลับมาอ่านได้แล้ว", 5)
 
 
 def heartbeat_age():
@@ -808,6 +848,9 @@ def connect(port, baudrate):
     แล้วแอปจะบล็อกภารกิจที่บอร์ดรับไหวโดยไม่มีใครรู้สาเหตุ
     """
     state.board_mission_limit = None
+    # บอร์ดใหม่ = ยังไม่รู้สถานะ ARM จนกว่า HEARTBEAT ถัดไปจะมาบอก (ไม่เกิน 1 วินาที)
+    telemetry_data["armed"] = None
+    _reset_port_health()
     # ถือ lock แค่ตอนสลับตัวแปรเท่านั้น
     with state.vehicle_lock:
         state.vehicle = conn
@@ -840,6 +883,10 @@ def disconnect():
             print(f"[MAVLink] ปิดพอร์ตไม่สำเร็จ: {e}")
 
     telemetry_data["mode"] = "UNKNOWN"
+    # ตัดการเชื่อมต่อแล้ว = ไม่รู้ว่ารถ ARM อยู่หรือไม่ (None) ห้ามค้าง True ไว้
+    # และห้ามตั้งเป็น False เพราะถ้าสายหลุดตอนรถ ARM อยู่ รถก็ยัง ARM อยู่จริง
+    telemetry_data["armed"] = None
+    _reset_port_health()
     telemetry_data["gpsStatus"] = "No Fix"
     telemetry_data["gps2Status"] = "No Fix"
     telemetry_data["posSource"] = None

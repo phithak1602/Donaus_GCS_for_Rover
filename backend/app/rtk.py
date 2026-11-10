@@ -223,13 +223,25 @@ def rtcm_paused():
 
 
 def port_backlog():
-    """ไบต์ที่ยังค้างในบัฟเฟอร์ขาออกของพอร์ต (0 ถ้าดูไม่ได้)"""
+    """ไบต์ที่ยังค้างในบัฟเฟอร์ขาออกของพอร์ต (0 ถ้าดูไม่ได้)
+
+    ทุกอย่างที่แตะ out_waiting ต้องอยู่ใน try รวมถึงการเช็คว่ามีหรือไม่
+    ----------------------------------------------------------------
+    out_waiting เป็น property ที่ไปถามระบบปฏิบัติการจริง ถ้าพอร์ตตาย
+    (สาย USB หลุด หรือ Windows ปิดพอร์ตตอนเครื่องพัก) จะโยน
+    SerialException("ClearCommError failed ...") ซึ่ง hasattr ไม่ได้กันให้
+    (hasattr กันแค่ AttributeError) เดิมเช็ค hasattr ไว้นอก try ผลคือ
+
+      * ข้อผิดพลาดของพอร์ตบอร์ดหลุดเข้าไปพังลูป NTRIP
+        ขึ้นว่า "การเชื่อมต่อ NTRIP ขาด" แล้ววนต่อใหม่ไม่จบ ทั้งที่ NTRIP ปกติดี
+      * รอบส่ง telemetry ใน main.py พังทั้งรอบ หน้าเว็บค้างค่าเดิม
+    """
     v = state.vehicle
     port = getattr(v, "port", None) if v is not None else None
-    if port is None or not hasattr(port, "out_waiting"):
+    if port is None:
         return 0
     try:
-        return int(port.out_waiting)
+        return int(getattr(port, "out_waiting", 0) or 0)
     except Exception:
         return 0
 
@@ -249,6 +261,22 @@ def rtcm_rates():
         "neededKBs": round(_rtcm_accepted_bytes / 1024 / elapsed, 2),
         "deliveredKBs": round(injected / 1024 / elapsed, 2),
     }
+
+
+_inject_err = {"count": 0, "loggedAt": 0.0}
+
+
+def _log_inject_error(where, e):
+    """พิมพ์ข้อผิดพลาดฝั่งส่ง RTCM เข้าบอร์ด — ครั้งแรกและทุก 5 วินาทีพอ
+
+    พอร์ตตายแล้วจะพังทุกแพ็กเก็ต (หลายสิบครั้งต่อวินาที)
+    การพิมพ์ลง console ของ Windows ทุกครั้งช้ามากและถือ GIL ทั้งโปรแกรมจะหน่วงตาม
+    """
+    _inject_err["count"] += 1
+    now = time.time()
+    if now - _inject_err["loggedAt"] > 5.0:
+        _inject_err["loggedAt"] = now
+        print(f"[RTK] {where} ({_inject_err['count']} ครั้ง): {e}")
 
 
 def _rtcm_sender_worker():
@@ -395,7 +423,7 @@ def _write_rtcm(packet: bytes):
             with state.vehicle_lock:
                 state.vehicle.mav.gps_rtcm_data_send(flags, frag_len, list(padded))
         except Exception as e:
-            print(f"[RTK] MAVLink inject error: {e}")
+            _log_inject_error("MAVLink inject error", e)
 
     telemetry_data["rtk_injected_bytes"] = telemetry_data.get("rtk_injected_bytes", 0) + total_len
 
@@ -693,7 +721,14 @@ async def _ntrip_once(host, port, mountpoint, username, password):
                     break
                 if state.vehicle:
                     for pkt in parser.feed(chunk):
-                        inject_rtcm_to_pixhawk(pkt)
+                        # ส่งเข้าบอร์ดไม่ได้ = ปัญหาฝั่งบอร์ด ไม่ใช่ NTRIP
+                        # ห้ามปล่อยให้หลุดไปถึง except ด้านล่าง ไม่งั้นจะถูกรายงานว่า
+                        # "NTRIP ขาด" แล้วตัดสาย caster ทิ้งวนต่อใหม่ไม่จบ
+                        # (พอร์ตบอร์ดตายมีแจ้งเตือนของมันเองจากเธรดอ่าน MAVLink)
+                        try:
+                            inject_rtcm_to_pixhawk(pkt)
+                        except Exception as e:
+                            _log_inject_error("ส่ง RTCM เข้าบอร์ดไม่ได้", e)
             except asyncio.TimeoutError:
                 pass
 

@@ -112,6 +112,8 @@ async def telemetry_broadcaster():
                 telemetry_data["posAge"] = mavlink_link.position_age()
                 # พอร์ตเขียนไม่ลง = แพ็กเก็ตกำลังถูกทิ้งเงียบ ๆ ต้องบอกผู้ใช้
                 telemetry_data["portWriteDead"] = mavlink_link.port_write_dead()
+                # พอร์ตฝั่งเราเองอ่านไม่ได้แล้ว (สายหลุด/เครื่องพัก) ต่างจากวิทยุขาด
+                telemetry_data["portReadDead"] = mavlink_link.port_read_dead()
                 telemetry_data["rtcmBacklog"] = rtk.port_backlog()
                 message = json.dumps(telemetry_data)
 
@@ -218,6 +220,7 @@ async def health():
         "baseStationAlive": rtk.base_station_alive(),
         "missionBusy": state.mission_op is not None,
         "portWriteDead": mavlink_link.port_write_dead(),
+        "portReadDead": mavlink_link.port_read_dead(),
         "portWrites": mavlink_link.write_stats,
         "portBacklog": rtk.port_backlog(),
         "rtcmPaused": rtk.rtcm_paused(),

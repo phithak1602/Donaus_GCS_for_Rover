@@ -335,7 +335,7 @@ function App() {
 
       <ConnectingModal info={connecting} />
 
-      <Toasts messages={tel.systemMessages} />
+      <Toasts toasts={tel.toasts} onDismiss={tel.dismissToast} />
 
       <MissionProgressModal progress={tel.telemetry?.missionProgress} onCancel={() => api.cancelMission()} />
 

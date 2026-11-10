@@ -551,6 +551,32 @@ svg.lucide { stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   color: var(--tint);
 }
 .toast.is-error .toast-head { color: var(--red); }
+.toast-title { flex: 1 1 auto; min-width: 0; }
+.toast-count {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: var(--fill);
+  font-size: 12px;
+  color: var(--label2);
+}
+.toast-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: -4px -6px -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--label2);
+  cursor: pointer;
+}
+.toast-close:hover { background: var(--fill); }
+.toast-close:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
 .toast-text { color: var(--label); }
 @media (max-width: 767px) {
   .toast-stack { bottom: 96px; left: 12px; right: 12px; }
