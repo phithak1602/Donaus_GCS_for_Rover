@@ -10,8 +10,11 @@
 #    5. ติดตั้ง systemd service ให้ backend เริ่มเองตอนเปิดเครื่อง
 #
 #  วิธีใช้
-#    sudo bash backend/setup/install_wifi_manager.sh
-#    sudo bash backend/setup/install_wifi_manager.sh --hotspot-password "รหัสใหม่"
+#    sudo bash backend/setup/install_wifi_manager.sh --hotspot-password "รหัสของคุณ"
+#
+#  ต้องกำหนด --hotspot-password ทุกครั้ง (อย่างน้อย 8 ตัว) ไม่มีค่าเริ่มต้น
+#  เพราะหน้าเว็บไม่มีการล็อกอิน ใครต่อฮอตสปอตได้ก็สั่งรถได้
+#  รหัสถูกเก็บใน /etc/rover-gcs.env (อ่านได้เฉพาะ root) ให้ service โหลดตอนเริ่ม
 #
 #  ต้องใช้กับ Raspberry Pi OS Bookworm ขึ้นไป (ใช้ NetworkManager เป็นค่าเริ่มต้น)
 # =============================================================================
@@ -19,7 +22,7 @@ set -euo pipefail
 
 HOSTNAME_NEW="pi-rover"
 HOTSPOT_SSID="Rover_Setup"
-HOTSPOT_PASSWORD="CHANGE_ME_PASSWORD"
+HOTSPOT_PASSWORD=""
 APP_PORT="8000"
 CAPTIVE_PORTAL="yes"
 
@@ -35,6 +38,14 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if [[ -z "$HOTSPOT_PASSWORD" ]]; then
+  echo "ต้องกำหนดรหัสผ่านฮอตสปอต:  --hotspot-password \"รหัสของคุณ\""
+  echo "(ไม่มีค่าเริ่มต้น เพราะใครต่อฮอตสปอตได้ก็สั่งรถได้)"; exit 1
+fi
+if [[ ${#HOTSPOT_PASSWORD} -lt 8 ]]; then
+  echo "รหัสผ่านฮอตสปอตต้องยาวอย่างน้อย 8 ตัวอักษร (ข้อกำหนดของ WPA2)"; exit 1
+fi
+
 if [[ $EUID -ne 0 ]]; then
   echo "กรุณารันด้วย sudo"; exit 1
 fi
@@ -45,9 +56,6 @@ if ! command -v nmcli >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ ${#HOTSPOT_PASSWORD} -lt 8 ]]; then
-  echo "รหัสผ่านฮอตสปอตต้องยาวอย่างน้อย 8 ตัวอักษร (ข้อกำหนดของ WPA2)"; exit 1
-fi
 
 BACKEND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT_DIR="$(dirname "$BACKEND_DIR")"
@@ -106,7 +114,7 @@ nmcli connection modify "$HOTSPOT_SSID" \
       ipv4.method shared \
       wifi-sec.key-mgmt wpa-psk \
       wifi-sec.psk "$HOTSPOT_PASSWORD" >/dev/null
-echo "      เรียบร้อย (รหัสผ่าน: $HOTSPOT_PASSWORD)"
+echo "      เรียบร้อย"
 
 # --- 4. Captive portal -----------------------------------------------------
 if [[ "$CAPTIVE_PORTAL" == "yes" ]]; then
@@ -148,6 +156,15 @@ fi
 # --- 5. systemd service ----------------------------------------------------
 echo "[5/5] ติดตั้ง service ให้เริ่มเองตอนเปิดเครื่อง"
 PYTHON_BIN="$(command -v python3)"
+# ชื่อ/รหัสฮอตสปอตให้โปรแกรมใช้สร้างฮอตสปอตใหม่ถ้าโปรไฟล์หาย — อ่านได้เฉพาะ root
+esc() { local v="${1//\\/\\\\}"; printf '%s' "${v//\"/\\\"}"; }
+umask 077
+cat > /etc/rover-gcs.env <<EOF
+GCS_HOTSPOT_SSID="$(esc "$HOTSPOT_SSID")"
+GCS_HOTSPOT_PASSWORD="$(esc "$HOTSPOT_PASSWORD")"
+EOF
+chmod 600 /etc/rover-gcs.env
+umask 022
 cat > /etc/systemd/system/rover-gcs.service <<EOF
 [Unit]
 Description=Rover GCS backend (WiFi Manager + MAVLink)
@@ -158,6 +175,7 @@ Wants=NetworkManager.service
 Type=simple
 User=root
 WorkingDirectory=$BACKEND_DIR
+EnvironmentFile=/etc/rover-gcs.env
 ExecStart=$PYTHON_BIN main.py
 Restart=always
 RestartSec=5
@@ -193,7 +211,7 @@ cat <<EOF
 
 การเข้าถึงหน้าเว็บ
     ตอนต่อ WiFi ปกติ : http://$HOSTNAME_NEW.local:$APP_PORT
-    ตอนเป็นฮอตสปอต   : ต่อ WiFi "$HOTSPOT_SSID" (รหัส $HOTSPOT_PASSWORD)
+    ตอนเป็นฮอตสปอต   : ต่อ WiFi "$HOTSPOT_SSID" (รหัสตามที่ตั้งตอนติดตั้ง)
                         แล้วเปิด http://$HOSTNAME_NEW.local:$APP_PORT
                         หรือ http://10.42.0.1:$APP_PORT
                         (มือถือส่วนใหญ่จะเด้งหน้าตั้งค่าขึ้นมาเอง)

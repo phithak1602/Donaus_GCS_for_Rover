@@ -22,15 +22,20 @@
 วิธีติดตั้งดูที่ backend/setup/install_wifi_manager.sh
 """
 import asyncio
+import os
 import subprocess
 import time
 
 # ---------------------------------------------------------------------------
 # ค่าตั้งต้น
 # ---------------------------------------------------------------------------
-HOTSPOT_CON = "Rover_Setup"          # ชื่อ connection profile ของฮอตสปอต
-HOTSPOT_SSID = "Rover_Setup"         # ชื่อ WiFi ที่ปล่อยออกมา
-HOTSPOT_PASSWORD = "CHANGE_ME_PASSWORD"      # รหัสผ่านฮอตสปอต (แก้ได้ตอนติดตั้ง)
+# ชื่อและรหัสผ่านฮอตสปอตมาจากสคริปต์ติดตั้ง (เก็บใน /etc/rover-gcs.env
+# ที่ systemd โหลดให้) ห้ามเขียนรหัสผ่านไว้ในโค้ด เพราะ API ไม่มีการล็อกอิน
+# ใครรู้รหัสฮอตสปอตและอยู่ใกล้รถ ก็สั่งรถได้ทันที
+# สคริปต์ติดตั้งตั้งชื่อ connection profile เท่ากับชื่อ WiFi จึงใช้ค่าเดียวกัน
+HOTSPOT_SSID = os.environ.get("GCS_HOTSPOT_SSID") or "Rover_Setup"   # ชื่อ WiFi ที่ปล่อยออกมา
+HOTSPOT_CON = HOTSPOT_SSID                                           # ชื่อ connection profile
+HOTSPOT_PASSWORD = os.environ.get("GCS_HOTSPOT_PASSWORD", "")        # ว่าง = ยังไม่ได้ตั้ง
 HOSTNAME = "pi-rover"                # เข้าผ่าน http://pi-rover.local:8000
 
 CHECK_INTERVAL = 10.0                # ตรวจสถานะทุกกี่วินาที
@@ -261,6 +266,12 @@ def hotspot_profile_exists():
 
 def create_hotspot_profile():
     """สร้างโปรไฟล์ฮอตสปอตถ้ายังไม่มี (ปกติสคริปต์ติดตั้งทำให้แล้ว)"""
+    if len(HOTSPOT_PASSWORD) < 8:
+        # ไม่มีรหัสผ่านที่ตั้งไว้ ห้ามสร้างฮอตสปอตด้วยรหัสที่เดาได้
+        return False, (
+            "ยังไม่ได้ตั้งรหัสผ่านฮอตสปอต — รัน backend/setup/install_wifi_manager.sh "
+            "พร้อม --hotspot-password ใหม่"
+        )
     iface = detect_interface()
     if not iface:
         return False, "ไม่พบการ์ด WiFi"

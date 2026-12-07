@@ -47,6 +47,9 @@ docs/ui-screenshots.rar
 # ---- ข้อมูลที่ระบบเขียนทับตอนรัน (เปลี่ยนตลอด ไม่ใช่โค้ด) ----
 backend/stats.json
 backend/waypoint/active.json
+# แปลงที่บันทึกจากหน้าเว็บ = พิกัดสถานที่จริงของผู้ใช้ ไม่เผยแพร่
+# (ชุดทดสอบใช้ frontend/tests/fixtures/missions แทนเมื่อไม่มีไฟล์ในนี้)
+backend/missions/*.json
 
 # ---- ไฟล์ชั่วคราวของเครื่องมือ ----
 frontend/.tmptest/

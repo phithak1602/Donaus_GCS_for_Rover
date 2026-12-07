@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Check, MapPin, Radio, RefreshCw } from 'lucide-react';
 import * as api from '../lib/api';
 import { appAlert } from '../lib/dialog';
+import { BASE_FIXED_DEFAULTS, NTRIP_DEFAULTS } from '../config';
 
 /**
  * คำวินิจฉัยระหว่างหา Survey-In
@@ -108,17 +109,12 @@ export function RtkPage({
 }) {
   const [rtkMode, setRtkMode] = useState('ntrip');
   const [busy, setBusy] = useState(false);
-  const [ntrip, setNtrip] = useState({
-    host: 'caster.example.com',
-    port: '2106',
-    mountpoint: 'MOUNTPOINT',
-    username: '',
-    password: 'none',
-  });
+  // ค่าเริ่มต้นมาจาก frontend/.env (ไม่ขึ้น git) — ดู config.js
+  const [ntrip, setNtrip] = useState(NTRIP_DEFAULTS);
   const [baseCfg, setBaseCfg] = useState({ port: 'COM4', baudrate: '115200' });
   const [basePosMode, setBasePosMode] = useState('survey');
   const [surveyConfig, setSurveyConfig] = useState({ targetAccuracy: 2.0, targetDuration: 60 });
-  const [fixedPos, setFixedPos] = useState({ lat: '18.810500', lng: '98.956700', alt: '300.0' });
+  const [fixedPos, setFixedPos] = useState(BASE_FIXED_DEFAULTS);
   const [rtkInfo, setRtkInfo] = useState(null);
 
   // ถามสถานะจริงจาก backend เป็นระยะ เพื่อให้เห็นสาเหตุที่เชื่อมไม่ได้
@@ -158,6 +154,10 @@ export function RtkPage({
         setBusy(false);
       }
       return;
+    }
+
+    if (rtkMode === 'ntrip' && (!String(ntrip.host).trim() || !String(ntrip.mountpoint).trim())) {
+      return appAlert('กรุณากรอก Host และ Mountpoint ของ NTRIP ก่อน', { tone: 'warning' });
     }
 
     setBusy(true);
@@ -349,7 +349,7 @@ export function RtkPage({
             <div className="ios-group is-card rtk-form">
               <TextField id="ntrip-host" label="Host / IP" value={ntrip.host} onChange={(v) => setNtrip({ ...ntrip, host: v })} placeholder="เช่น caster.example.com" />
               <TextField id="ntrip-port" label="Port" value={ntrip.port} onChange={(v) => setNtrip({ ...ntrip, port: v })} placeholder="เช่น 2106" inputMode="numeric" />
-              <TextField id="ntrip-mount" label="Mountpoint" value={ntrip.mountpoint} onChange={(v) => setNtrip({ ...ntrip, mountpoint: v })} placeholder="เช่น MOUNTPOINT" />
+              <TextField id="ntrip-mount" label="Mountpoint" value={ntrip.mountpoint} onChange={(v) => setNtrip({ ...ntrip, mountpoint: v })} placeholder="ชื่อ mountpoint จากผู้ให้บริการ" />
               <TextField id="ntrip-user" label="Username" value={ntrip.username} onChange={(v) => setNtrip({ ...ntrip, username: v })} placeholder="ชื่อผู้ใช้งาน" />
               <TextField id="ntrip-pass" label="Password" type="password" value={ntrip.password} onChange={(v) => setNtrip({ ...ntrip, password: v })} placeholder="รหัสผ่าน" />
             </div>

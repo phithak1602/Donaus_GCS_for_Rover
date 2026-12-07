@@ -20,6 +20,25 @@ export const GOOGLE_MAPS_API_KEY = (
     : ''
 ) || '';
 
+// ค่าเริ่มต้นของช่อง NTRIP และพิกัด Base คงที่ในหน้า RTK
+//
+// อ่านจาก frontend/.env (ไม่ขึ้น git) ห้ามเขียนบัญชี NTRIP ไว้ในโค้ด
+// เพราะ repo นี้เป็นสาธารณะ ไม่ตั้งไว้ = ช่องว่าง ให้กรอกเองในหน้าเว็บ
+// (vite แทนค่าตอน build — ต้องเขียน import.meta.env.VITE_xxx ตรง ๆ ทีละตัว)
+const ENV = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+export const NTRIP_DEFAULTS = {
+  host: ENV.VITE_NTRIP_HOST || '',
+  port: ENV.VITE_NTRIP_PORT || '2101',
+  mountpoint: ENV.VITE_NTRIP_MOUNTPOINT || '',
+  username: ENV.VITE_NTRIP_USERNAME || '',
+  password: ENV.VITE_NTRIP_PASSWORD || '',
+};
+export const BASE_FIXED_DEFAULTS = {
+  lat: ENV.VITE_BASE_LAT || '',
+  lng: ENV.VITE_BASE_LNG || '',
+  alt: ENV.VITE_BASE_ALT || '',
+};
+
 // ตำแหน่งเริ่มต้นของแผนที่ (มทร.ล้านนา ดอยสะเก็ด)
 export const DEFAULT_CENTER = [18.8105, 98.9567];
 
